@@ -97,66 +97,6 @@ export function analysePhoto(img: HTMLImageElement): PhotoCheck {
   return analyseCanvas(canvas, img.naturalWidth, img.naturalHeight)
 }
 
-export interface VideoFrame {
-  dataUrl: string
-  thumb: string
-  check: PhotoCheck
-  /** where in the video it was taken, in seconds */
-  time: number
-}
-
-/** Pull still frames out of a walk-around video, on the device, no upload. */
-export async function extractVideoFrames(file: File, count = 8): Promise<{ duration: number; frames: VideoFrame[] }> {
-  const url = URL.createObjectURL(file)
-  const video = document.createElement('video')
-  video.src = url
-  video.muted = true
-  video.playsInline = true
-  video.preload = 'auto'
-
-  await new Promise<void>((resolve, reject) => {
-    video.onloadedmetadata = () => resolve()
-    video.onerror = () => reject(new Error('video-failed'))
-  })
-  const duration = video.duration
-  const frames: VideoFrame[] = []
-  if (!isFinite(duration) || duration < 0.5) {
-    URL.revokeObjectURL(url)
-    return { duration: 0, frames }
-  }
-
-  const grab = (time: number) => new Promise<void>((resolve) => {
-    const onSeeked = () => {
-      const max = 720
-      const scale = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.max(1, Math.round(video.videoWidth * scale))
-      canvas.height = Math.max(1, Math.round(video.videoHeight * scale))
-      const ctx = canvas.getContext('2d')
-      if (ctx) {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-        const check = analyseCanvas(canvas, video.videoWidth, video.videoHeight)
-        frames.push({
-          dataUrl: canvas.toDataURL('image/jpeg', 0.8),
-          thumb: canvas.toDataURL('image/jpeg', 0.6),
-          check,
-          time,
-        })
-      }
-      video.removeEventListener('seeked', onSeeked)
-      resolve()
-    }
-    video.addEventListener('seeked', onSeeked)
-    video.currentTime = Math.min(Math.max(0.05, time), Math.max(0.05, duration - 0.05))
-  })
-
-  for (let i = 0; i < count; i++) {
-    await grab((duration * (i + 0.5)) / count)
-  }
-  URL.revokeObjectURL(url)
-  return { duration, frames }
-}
-
 /** A phone picture is several megabytes; keep a small copy for the project. */
 export function shrinkPhoto(img: HTMLImageElement, max = 900, quality = 0.72): string {
   const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
@@ -236,4 +176,30 @@ export function roomFromWalls(
     openings: [],
   }
   return { room, averaged: mismatch > 0.05, mismatch }
+}
+
+/**
+ * Sanity checks on the lengths the user typed. These only warn: nothing is
+ * changed, nothing is measured for them, and the room is still built from the
+ * numbers they wrote.
+ */
+export function lengthWarnings(shape: 'rect' | 'lshape', lengths: number[]): string[] {
+  const out: string[] = []
+  const list = lengths.filter((v) => v > 0)
+  if (list.length === 0) return out
+  const sorted = [...list].sort((a, b) => a - b)
+  const median = sorted[Math.floor(sorted.length / 2)]
+
+  list.forEach((v, i) => {
+    if (v < 1) out.push(`الحيطة ${i + 1} أقل من متر — ده مش طول أوضة عادةً.`)
+    else if (v > 15) out.push(`الحيطة ${i + 1} أطول من ١٥ متر — راجع القياس.`)
+    else if (median > 0 && v < median * 0.45) out.push(`الحيطة ${i + 1} أقصر بكتير من باقي الحيوط — متأكد إنك قستها صح؟`)
+  })
+
+  const { room } = roomFromWalls(shape, lengths)
+  const area = room.width * room.depth
+  if (area < 4) out.push(`المساحة طالعة ${area.toFixed(1)} م² — صغيرة جدًا لأوضة. راجع الأطوال.`)
+  if (area > 80) out.push(`المساحة طالعة ${area.toFixed(0)} م² — كبيرة جدًا لأوضة. راجع الأطوال.`)
+  if (room.height < 2 || room.height > 5) out.push('ارتفاع السقف مش واقعي.')
+  return out
 }

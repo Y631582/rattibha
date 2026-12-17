@@ -7,7 +7,7 @@ import { fmtArea, polygonBounds, roomPolygon, wallsOf } from '../lib/geometry'
 import { t } from '../lib/i18n'
 import { newProject } from '../lib/project'
 import type { Opening, RoomSpec } from '../lib/types'
-import { analysePhoto, extractVideoFrames, readPhoto, roomFromWalls, scanViews, shrinkPhoto, type PhotoCheck, type ScanView, type VideoFrame } from '../lib/scan'
+import { analysePhoto, lengthWarnings, readPhoto, roomFromWalls, scanViews, shrinkPhoto, type PhotoCheck, type ScanView } from '../lib/scan'
 import { useSession } from '../lib/session'
 import { uid } from '../lib/geometry'
 
@@ -72,11 +72,7 @@ export function Scan() {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const inputs = useRef<Record<string, HTMLInputElement | null>>({})
-  const videoInput = useRef<HTMLInputElement | null>(null)
-  const [frames, setFrames] = useState<VideoFrame[]>([])
-  const [videoLen, setVideoLen] = useState(0)
-  const [videoBusy, setVideoBusy] = useState(false)
-  const [frameUse, setFrameUse] = useState<Record<number, string>>({})
+  const galleries = useRef<Record<string, HTMLInputElement | null>>({})
 
   const wallCount = shape === 'lshape' ? 6 : 4
   const views: ScanView[] = useMemo(() => scanViews(wallCount), [wallCount])
@@ -85,6 +81,7 @@ export function Scan() {
   const wallsDone = required.every((v) => shots[v.id])
   const activeLengths = shape === 'lshape' ? lLens : rectLens
   const built = useMemo(() => roomFromWalls(shape, activeLengths), [shape, activeLengths.join(',')])
+  const warnings = useMemo(() => lengthWarnings(shape, activeLengths), [shape, activeLengths.join(',')])
   const total = required.length
   const wallLens = wallsOf(roomPolygon(built.room)).map((w) => w.length)
   const clampOffset = (offset: number, width: number, wallIndex: number) => {
@@ -145,30 +142,6 @@ export function Scan() {
     } finally {
       setBusy(null)
     }
-  }
-
-  const takeVideo = async (file: File | undefined) => {
-    if (!file) return
-    setVideoBusy(true)
-    setError('')
-    try {
-      const out = await extractVideoFrames(file, 8)
-      setFrames(out.frames)
-      setVideoLen(out.duration)
-      setFrameUse({})
-      if (out.frames.length === 0) setError('مش عارفين نطلّع لقطات من الفيديو ده. جرّب فيديو تاني.')
-    } catch {
-      setError('الفيديو مش بيتقرا. جرّب فيديو بصيغة MP4.')
-    } finally {
-      setVideoBusy(false)
-    }
-  }
-
-  const useFrame = (index: number, viewId: string) => {
-    setFrameUse((m) => ({ ...m, [index]: viewId }))
-    const f = frames[index]
-    if (!f || !viewId) return
-    setShots((s) => ({ ...s, [viewId]: { dataUrl: f.dataUrl, thumb: f.thumb, check: f.check } }))
   }
 
   const create = async () => {
@@ -273,7 +246,7 @@ export function Scan() {
                     </p>
                   )}
                 </div>
-                <div className="shrink-0">
+                <div className="flex shrink-0 flex-col items-end gap-1">
                   <Button
                     size="sm"
                     variant={shot ? 'secondary' : 'primary'}
@@ -281,6 +254,12 @@ export function Scan() {
                   >
                     <Camera size={14} /> {busy === v.id ? '…' : shot ? 'بدّل' : 'صوّر'}
                   </Button>
+                  <button
+                    onClick={() => galleries.current[v.id]?.click()}
+                    className="text-[10.5px] font-bold text-brand-700 dark:text-brand-300"
+                  >
+                    من المعرض
+                  </button>
                   <input
                     ref={(el) => { inputs.current[v.id] = el }}
                     type="file"
@@ -290,61 +269,19 @@ export function Scan() {
                     data-scan-input={v.id}
                     onChange={(e) => pick(v.id, e.target.files?.[0])}
                   />
+                  <input
+                    ref={(el) => { galleries.current[v.id] = el }}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    data-gallery-input={v.id}
+                    onChange={(e) => pick(v.id, e.target.files?.[0])}
+                  />
                 </div>
               </div>
             </div>
           )
         })}
-      </div>
-
-      <div className="surface mt-4 rounded-xl p-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-[13px] font-bold text-ink-800 dark:text-ink-100">فيديو لفة على الأوضة</p>
-            <p className="mt-0.5 text-[11.5px] leading-relaxed text-ink-400">
-              امشي ببطء حوالين الأوضة ١٠–٢٠ ثانية والفيديو بيغطي الحيوط كلها. بنطلّع منه لقطات على جهازك — مفيش أي رفع لسيرفر.
-            </p>
-          </div>
-          <Button size="sm" variant="secondary" onClick={() => videoInput.current?.click()}>
-            <Camera size={14} /> {videoBusy ? '…' : 'اختار فيديو'}
-          </Button>
-          <input
-            ref={videoInput}
-            type="file"
-            accept="video/*"
-            className="hidden"
-            data-scan-input="video"
-            onChange={(e) => takeVideo(e.target.files?.[0])}
-          />
-        </div>
-        {videoBusy && <p className="mt-2 text-[11.5px] font-semibold text-ink-500 dark:text-ink-300">بنطلّع اللقطات من الفيديو…</p>}
-        {!videoBusy && videoLen > 0 && (
-          <p className="mt-2 text-[11.5px] text-ink-500 dark:text-ink-300">
-            <span className="num font-bold">{videoLen.toFixed(1)}</span> ثانية — طلّعنا <span className="num font-bold">{frames.length}</span> لقطة.
-            {videoLen < 5 && <span className="ms-1 font-semibold text-amber-700 dark:text-amber-300">الفيديو قصير، لف حوالين الأوضة بهدوء أكتر.</span>}
-          </p>
-        )}
-        {frames.length > 0 && (
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {frames.map((f, i) => (
-              <div key={i} className="overflow-hidden rounded-lg border border-ink-200 dark:border-ink-700">
-                <img src={f.thumb} alt={`لقطة ${i + 1}`} className="h-20 w-full object-cover" />
-                <div className="p-1">
-                  <Select value={frameUse[i] ?? ''} onChange={(v) => useFrame(i, v)} className="h-8 text-[11px]">
-                    <option value="">استخدمها في…</option>
-                    {views.map((v) => (
-                      <option key={v.id} value={v.id}>{v.label}</option>
-                    ))}
-                  </Select>
-                  <p className="mt-0.5 flex items-center justify-between text-[10px] text-ink-400">
-                    <span className="num">{f.time.toFixed(1)} ث</span>
-                    {f.check.warnings.length > 0 && <span className="font-semibold text-amber-700 dark:text-amber-300">{f.check.warnings.length} تحذير</span>}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="surface mt-4 rounded-xl p-3">
@@ -446,10 +383,22 @@ export function Scan() {
                     <Button size="sm" variant={shot ? 'secondary' : 'ghost'} onClick={() => inputs.current[`op-${r.id}`]?.click()}>
                       <Camera size={13} /> {shot ? 'بدّل الصورة' : 'صوّره'}
                     </Button>
+                    <button
+                      onClick={() => galleries.current[`op-${r.id}`]?.click()}
+                      className="text-[10.5px] font-bold text-brand-700 dark:text-brand-300"
+                    >
+                      من المعرض
+                    </button>
                     <input
                       ref={(el) => { inputs.current[`op-${r.id}`] = el }}
                       type="file" accept="image/*" capture="environment" className="hidden"
                       data-scan-input={`op-${r.id}`}
+                      onChange={(e) => pick(`op-${r.id}`, e.target.files?.[0])}
+                    />
+                    <input
+                      ref={(el) => { galleries.current[`op-${r.id}`] = el }}
+                      type="file" accept="image/*" className="hidden"
+                      data-gallery-input={`op-${r.id}`}
                       onChange={(e) => pick(`op-${r.id}`, e.target.files?.[0])}
                     />
                     {shot?.check.warnings.map((w) => (
@@ -473,6 +422,16 @@ export function Scan() {
           <span className="num font-extrabold text-ink-800 dark:text-ink-50">{built.room.width.toFixed(2)} × {built.room.depth.toFixed(2)} م</span>
           <span className="text-ink-400"> · </span>
           <span className="num font-bold text-ink-700 dark:text-ink-200">{fmtArea(built.room.width * built.room.depth)}</span>
+          {warnings.length > 0 && (
+            <div className="mt-1.5 space-y-1 border-t border-ink-200 pt-1.5 dark:border-ink-700">
+              {warnings.map((w) => (
+                <p key={w} className="flex items-start gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  <AlertTriangle size={12} className="mt-0.5 shrink-0" /> {w}
+                </p>
+              ))}
+              <p className="text-[10.5px] text-ink-400">دي ملاحظات بس — الأوضة بتتبني من الأرقام اللي كتبتها زي ما هي.</p>
+            </div>
+          )}
           {built.averaged && (
             <p className="mt-1 flex items-start gap-1 font-semibold text-amber-700 dark:text-amber-300">
               <AlertTriangle size={12} className="mt-0.5 shrink-0" />

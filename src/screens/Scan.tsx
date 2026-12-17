@@ -19,7 +19,8 @@ export function Scan() {
   const [name, setName] = useState('')
   const [shots, setShots] = useState<Record<string, Shot>>({})
   const [shape, setShape] = useState<'rect' | 'lshape'>('rect')
-  const [lengths, setLengths] = useState<number[]>([4, 4.5, 4, 4.5, 2.6, 3])
+  const [rectLens, setRectLens] = useState<number[]>([4, 4.5, 4, 4.5])
+  const [lLens, setLLens] = useState<number[]>([5, 3.5, 2, 2.5, 3, 6])
   const [door, setDoor] = useState({ wall: 0, width: 0.9, height: 2.1, offset: -1 })
   const [win, setWin] = useState({ wall: 2, width: 1.2, height: 1.3, sill: 0.9, offset: -1 })
   const [busy, setBusy] = useState<string | null>(null)
@@ -31,7 +32,7 @@ export function Scan() {
   const required = views.filter((v) => !v.optional)
   const done = required.filter((v) => shots[v.id]).length
   const wallsDone = required.every((v) => shots[v.id])
-  const activeLengths = lengths.slice(0, wallCount)
+  const activeLengths = shape === 'lshape' ? lLens : rectLens
   const built = useMemo(() => roomFromWalls(shape, activeLengths), [shape, activeLengths.join(',')])
   const total = required.length
   const wallLens = wallsOf(roomPolygon(built.room)).map((w) => w.length)
@@ -202,11 +203,14 @@ export function Scan() {
                 min={1}
                 max={20}
                 suffix="م"
-                onChange={(v) => setLengths((prev) => {
-                  const next = [...prev]
-                  next[i] = Math.max(1, Math.min(20, v))
-                  return next
-                })}
+                onChange={(v) => {
+                  const setter = shape === 'lshape' ? setLLens : setRectLens
+                  setter((prev) => {
+                    const next = [...prev]
+                    next[i] = Math.max(1, Math.min(20, v))
+                    return next
+                  })
+                }}
               />
             </Field>
           ))}

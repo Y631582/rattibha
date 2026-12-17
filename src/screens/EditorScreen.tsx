@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { FloorPlan } from '../components/FloorPlan'
+import { DesignScene, defaultView, type CamView } from '../components/CompareScene'
 import { Badge, Button, IconButton, Segmented, Spinner } from '../components/ui'
 import { analyze } from '../lib/analysis'
 import { db } from '../lib/db'
@@ -48,30 +48,44 @@ function CompareOverlay({ onClose }: { onClose: () => void }) {
   const project = useEditor((s) => s.project)!
   const before = useMemo(() => analyze(project, project.baseline), [project])
   const after = useMemo(() => analyze(project), [project])
-  const changed = project.design.furniture.length > 0
+  const [view, setView] = useState<CamView>(() => defaultView(project.room))
+  const onMove = useCallback((v: CamView) => setView(v), [])
+
+  const warnBefore = before.findings.filter((f) => f.level !== 'ok').length
+  const warnAfter = after.findings.filter((f) => f.level !== 'ok').length
+  const sides = [
+    { key: 'before', title: t('editor.original'), design: project.baseline, a: before, tone: 'neutral' as const },
+    { key: 'after', title: t('editor.current'), design: project.design, a: after, tone: 'brand' as const },
+  ]
+  const delta = [
+    { label: t('analysis.freeArea'), a: fmtArea(before.freeArea), b: fmtArea(after.freeArea) },
+    { label: t('analysis.utilization'), a: `${before.utilization.toFixed(0)}%`, b: `${after.utilization.toFixed(0)}%` },
+    { label: 'تحذيرات', a: String(warnBefore), b: String(warnAfter) },
+  ]
 
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-sand-50 dark:bg-ink-900">
-      <div className="flex h-14 items-center justify-between border-b border-ink-100 px-4 dark:border-ink-700">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-ink-100 px-4 dark:border-ink-700">
         <div className="flex items-center gap-2">
           <ArrowLeftRight size={17} className="text-brand-600" />
           <h2 className="text-[15px] font-extrabold text-ink-800 dark:text-ink-50">{t('editor.compare')}</h2>
         </div>
-        <Button size="sm" variant="secondary" onClick={onClose}><X size={14} /> {t('common.close')}</Button>
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="ghost" onClick={() => setView(defaultView(project.room))}>رجّع الزاوية</Button>
+          <Button size="sm" variant="secondary" onClick={onClose}><X size={14} /> {t('common.close')}</Button>
+        </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-4 scroll-thin">
-        <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-2">
-          {[
-            { title: t('editor.original'), design: project.baseline, a: before, tone: 'neutral' as const },
-            { title: t('editor.current'), design: project.design, a: after, tone: 'brand' as const },
-          ].map((side) => (
-            <div key={side.title} className="surface overflow-hidden rounded-2xl">
+
+      <div className="flex-1 overflow-y-auto p-3 scroll-thin sm:p-4">
+        <div className="mx-auto grid max-w-5xl gap-3 sm:grid-cols-2">
+          {sides.map((side) => (
+            <div key={side.key} className="surface overflow-hidden rounded-2xl">
               <div className="flex items-center justify-between border-b border-ink-100 px-3 py-2 dark:border-ink-700">
                 <span className="text-[13px] font-bold text-ink-700 dark:text-ink-100">{side.title}</span>
                 <Badge tone={side.tone}>{side.design.furniture.length} قطعة</Badge>
               </div>
-              <div className="h-56 bg-gradient-to-b from-[#F4EFE5] to-[#E6DECD] p-3 dark:from-ink-700 dark:to-ink-800">
-                <FloorPlan room={project.room} design={side.design} className="mx-auto h-full" fill="#FBF8F1" />
+              <div className="h-[230px] bg-[#F1EBDF] sm:h-[300px]">
+                <DesignScene room={project.room} design={side.design} view={view} onMove={onMove} id={side.key} />
               </div>
               <div className="grid grid-cols-2 gap-2 p-3 text-[11.5px]">
                 <div><span className="text-ink-400">{t('analysis.footprint')}: </span><span className="num font-bold text-ink-700 dark:text-ink-100">{fmtArea(side.a.footprint)}</span></div>
@@ -82,10 +96,30 @@ function CompareOverlay({ onClose }: { onClose: () => void }) {
             </div>
           ))}
         </div>
-        {!changed && <p className="mt-4 text-center text-[12.5px] text-ink-400">{t('editor.noChanges')}</p>}
-        <p className="mx-auto mt-4 max-w-4xl text-center text-[11.5px] text-ink-400">
-          المقارنة من فوق على المخطط، وبتتحسب من نفس هندسة الأوضة. معاينة 3D للنسختين جاية في مرحلة العرض الواقعي.
+
+        <p className="mx-auto mt-3 max-w-5xl text-center text-[11px] text-ink-400">
+          اسحب في أي ناحية عشان تلف الأوضة — الناحيتين بيلفّوا مع بعض بنفس الزاوية.
         </p>
+
+        <div className="surface mx-auto mt-3 max-w-5xl overflow-hidden rounded-2xl">
+          <div className="border-b border-ink-100 px-3 py-2 text-[12.5px] font-bold text-ink-700 dark:border-ink-700 dark:text-ink-100">الفرق</div>
+          <div className="divide-y divide-ink-100 dark:divide-ink-700">
+            {delta.map((d) => (
+              <div key={d.label} className="flex items-center justify-between px-3 py-2 text-[12px]">
+                <span className="text-ink-500 dark:text-ink-300">{d.label}</span>
+                <span className="flex items-center gap-2">
+                  <span className="num font-semibold text-ink-400">{d.a}</span>
+                  <span className="text-ink-300">←</span>
+                  <span className="num font-extrabold text-ink-800 dark:text-ink-50">{d.b}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {project.design.furniture.length === 0 && (
+          <p className="mt-3 text-center text-[12.5px] text-ink-400">{t('editor.noChanges')}</p>
+        )}
       </div>
     </div>
   )

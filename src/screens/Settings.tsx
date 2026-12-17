@@ -148,7 +148,7 @@ export function Settings() {
           <div className="min-w-0">
             <p className="text-[14px] font-extrabold leading-tight text-ink-900 dark:text-white">رتّبها</p>
             <p className="num mt-0.5 text-[11.5px] text-ink-400">
-              {t('settings.version')} 0.1.0 · المرحلة 2
+              {t('settings.version')} 1.0.1
             </p>
           </div>
         </div>

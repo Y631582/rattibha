@@ -1,0 +1,1 @@
+copy res/mipmap-* and res/values/ic_launcher_background.xml into android/app/src/main/res/ ; copy pwa/icon-*.png into public/ .

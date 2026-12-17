@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">رتّبها RATTIBHA</string>
+    <string name="title_activity_main">رتّبها RATTIBHA</string>
+    <string name="package_name">com.rattibha.app</string>
+    <string name="custom_url_scheme">com.rattibha.app</string>
+</resources>

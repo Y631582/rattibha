@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AppShell } from './components/AppShell'
+import { OfflineBadge } from './components/OfflineBadge'
 import { ThemeProvider } from './components/theme'
 import { Spinner } from './components/ui'
 import { SessionProvider, useSession } from './lib/session'
@@ -48,6 +49,7 @@ export default function App() {
           <Route path="/app/p/:id" element={<RequireUser><Suspense fallback={<div className="flex min-h-[70vh] items-center justify-center text-ink-400"><Spinner /></div>}><EditorScreen /></Suspense></RequireUser>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <OfflineBadge />
       </SessionProvider>
     </ThemeProvider>
   )

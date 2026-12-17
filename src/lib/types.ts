@@ -30,7 +30,7 @@ export interface RoomSpec {
   openings: Opening[]
 }
 
-export type MaterialKind = 'fabric' | 'wood' | 'metal' | 'glass' | 'paint' | 'stone' | 'rattan'
+export type MaterialKind = 'fabric' | 'wood' | 'metal' | 'glass' | 'paint' | 'stone' | 'rattan' | 'marble' | 'concrete' | 'velvet'
 
 export type FurnitureCategory =
   | 'bedroom' | 'living' | 'office' | 'kitchen' | 'bathroom'

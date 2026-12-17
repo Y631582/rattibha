@@ -16,6 +16,9 @@ const MATERIALS: { value: MaterialKind; label: string }[] = [
   { value: 'stone', label: 'حجر / رخام' },
   { value: 'rattan', label: 'قش / خيزران' },
   { value: 'paint', label: 'دهان' },
+  { value: 'marble', label: 'رخام' },
+  { value: 'concrete', label: 'خرسانة' },
+  { value: 'velvet', label: 'قطيفة' },
 ]
 
 export function PropertiesPanel() {

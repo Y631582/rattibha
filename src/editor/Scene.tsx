@@ -166,6 +166,19 @@ function FurnitureLayer() {
               const obj = (e?.target as unknown as { object?: THREE.Object3D })?.object
               const g = obj as THREE.Group | undefined
               if (!g) return
+              // a wall piece stays on its wall: only the slide along it and the
+              // height above the floor are taken from the drag
+              if (f.mount === 'wall') {
+                const poly = roomPolygon(useEditor.getState().project!.room)
+                const wall = wallsOf(poly)[f.wallIndex ?? 0] ?? wallsOf(poly)[0]
+                if (wall) {
+                  const along = (g.position.x - wall.a.x) * wall.dir.x + (g.position.z - wall.a.z) * wall.dir.z
+                  useEditor.getState().slideOnWall(f.id, along, Math.max(0, Math.min(2.6, g.position.y)))
+                  g.position.set(f.position.x, f.position.y, f.position.z)
+                  g.rotation.y = f.rotationY
+                }
+                return
+              }
               updateFurniture(f.id, {
                 position: { x: +g.position.x.toFixed(3), y: 0, z: +g.position.z.toFixed(3) },
                 rotationY: +g.rotation.y.toFixed(4),

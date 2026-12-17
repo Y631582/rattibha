@@ -45,6 +45,9 @@ export function materialProps(kind: MaterialKind): { roughness: number; metalnes
     case 'glass': return { roughness: 0.08, metalness: 0.1 }
     case 'stone': return { roughness: 0.75, metalness: 0.02 }
     case 'rattan': return { roughness: 0.85, metalness: 0 }
+    case 'marble': return { roughness: 0.22, metalness: 0.06 }
+    case 'concrete': return { roughness: 0.98, metalness: 0 }
+    case 'velvet': return { roughness: 0.7, metalness: 0.02 }
     default: return { roughness: 0.8, metalness: 0 }
   }
 }

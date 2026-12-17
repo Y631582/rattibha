@@ -6,3 +6,4 @@ dist-pages/
 scripts/shot*.py
 
 *.tsbuildinfo
+scripts/

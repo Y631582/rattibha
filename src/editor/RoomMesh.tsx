@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { materialProps } from '../lib/catalog'
 import { openingFrame, roomPolygon, wallPanels, wallsOf } from '../lib/geometry'
 import type { DesignState, RoomSpec } from '../lib/types'
+import { useEditor } from '../store/editor'
 
 export function useRoomGeometry(room: RoomSpec) {
   return useMemo(() => {
@@ -44,7 +45,17 @@ export function RoomMesh({
 
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} receiveShadow position={[0, 0, 0]}>
+      <mesh
+        rotation-x={-Math.PI / 2}
+        receiveShadow
+        position={[0, 0, 0]}
+        onClick={(e) => {
+          const st = useEditor.getState()
+          if (!st.measure) return
+          e.stopPropagation()
+          st.addMeasurePoint({ x: e.point.x, z: e.point.z })
+        }}
+      >
         <shapeGeometry args={[floorShape]} />
         <meshStandardMaterial
           color={engineering ? '#F4F6F8' : design.floor.color}

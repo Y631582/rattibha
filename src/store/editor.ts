@@ -19,6 +19,9 @@ export interface EditorStore {
   ortho: boolean
   compare: boolean
   measure: boolean
+  measureA: { x: number; z: number } | null
+  measureB: { x: number; z: number } | null
+  addMeasurePoint: (p: { x: number; z: number }) => void
   history: DesignState[]
   future: DesignState[]
   saveState: SaveState
@@ -62,6 +65,8 @@ export const useEditor = create<EditorStore>((set, get) => ({
   ortho: false,
   compare: false,
   measure: false,
+  measureA: null,
+  measureB: null,
   history: [],
   future: [],
   saveState: 'idle',
@@ -80,7 +85,8 @@ export const useEditor = create<EditorStore>((set, get) => ({
   setView: (view) => set({ view }),
   setOrtho: (ortho) => set({ ortho }),
   setCompare: (compare) => set({ compare }),
-  setMeasure: (measure) => set({ measure }),
+  setMeasure: (measure) => set({ measure, measureA: null, measureB: null }),
+  addMeasurePoint: (p) => set((s) => (!s.measureA || s.measureB ? { measureA: p, measureB: null } : { measureB: p })),
 
   beginChange: () => {
     const { project, history } = get()

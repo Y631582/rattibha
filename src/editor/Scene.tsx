@@ -313,47 +313,27 @@ function ClearanceZones() {
 /** Two clicks on the floor, one distance. Nothing is stored in the project. */
 function MeasureTool() {
   const active = useEditor((s) => s.measure)
-  const room = useEditor((s) => s.project!.room)
-  const [a, setA] = useState<[number, number] | null>(null)
-  const [b, setB] = useState<[number, number] | null>(null)
-
-  useEffect(() => {
-    if (!active) { setA(null); setB(null) }
-  }, [active])
-
+  const a = useEditor((s) => s.measureA)
+  const b = useEditor((s) => s.measureB)
   if (!active) return null
-  const bounds = polygonBounds(roomPolygon(room))
-  const dist = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0
+  const dist = a && b ? Math.hypot(b.x - a.x, b.z - a.z) : 0
 
   return (
     <group>
-      <mesh
-        rotation-x={-Math.PI / 2}
-        position={[0, 0.011, 0]}
-        onClick={(e) => {
-          e.stopPropagation()
-          const p = e.point
-          if (!a || b) { setA([p.x, p.z]); setB(null) } else setB([p.x, p.z])
-        }}
-      >
-        <planeGeometry args={[bounds.maxX - bounds.minX + 2, bounds.maxZ - bounds.minZ + 2]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-
       {a && (
-        <mesh position={[a[0], 0.04, a[1]]}>
-          <sphereGeometry args={[0.045, 12, 12]} />
+        <mesh position={[a.x, 0.05, a.z]}>
+          <sphereGeometry args={[0.05, 12, 12]} />
           <meshBasicMaterial color="#C08F2F" />
         </mesh>
       )}
       {a && b && (
         <>
-          <Line points={[[a[0], 0.04, a[1]], [b[0], 0.04, b[1]]]} color="#C08F2F" lineWidth={2.5} />
-          <mesh position={[b[0], 0.04, b[1]]}>
-            <sphereGeometry args={[0.045, 12, 12]} />
+          <Line points={[[a.x, 0.05, a.z], [b.x, 0.05, b.z]]} color="#C08F2F" lineWidth={2.5} />
+          <mesh position={[b.x, 0.05, b.z]}>
+            <sphereGeometry args={[0.05, 12, 12]} />
             <meshBasicMaterial color="#C08F2F" />
           </mesh>
-          <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[(a[0] + b[0]) / 2, 0.12, (a[1] + b[1]) / 2]} style={{ pointerEvents: 'none' }}>
+          <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[(a.x + b.x) / 2, 0.14, (a.z + b.z) / 2]} style={{ pointerEvents: 'none' }}>
             <span style={{ background: '#C08F2F', color: '#1A222D', fontSize: 11, fontWeight: 800, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
               <Unit value={dist < 1 ? String(Math.round(dist * 100)) : dist.toFixed(2)} unit={dist < 1 ? 'سم' : 'متر'} />
             </span>

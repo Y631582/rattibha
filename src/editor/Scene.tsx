@@ -20,7 +20,7 @@ function CameraRig() {
     const maxDim = Math.max(room.width, room.depth)
     // a portrait phone needs more distance for the same room to fit
     const aspect = size.width / Math.max(1, size.height)
-    const d = (maxDim * 0.95 + 1.6) * (aspect < 1 ? 1.2 : 1)
+    const d = (maxDim * 0.95 + 1.6) * (aspect < 1 ? 1.05 : 1)
     const h = room.height
     let pos: [number, number, number] = [d * 0.68, h * 1.15 + maxDim * 0.35, d * 0.68]
     if (view === 'top') pos = [0, maxDim * 1.75 + 1, 0.001]
@@ -33,7 +33,7 @@ function CameraRig() {
       cam.updateProjectionMatrix()
     }
     // on a portrait phone the sheet covers the lower half, so aim lower to lift the room into view
-    const target = new THREE.Vector3(0, view === 'top' ? 0 : h * 0.45 - (aspect < 1 ? 1.15 : 0), 0)
+    const target = new THREE.Vector3(0, view === 'top' ? 0 : h * 0.45 - (aspect < 1 ? 0.55 : 0), 0)
     camera.lookAt(target)
     if (controls) { controls.target.copy(target); controls.update() }
   }, [view, camera, controls, room.width, room.depth, room.height, size.width, size.height])

@@ -8,6 +8,7 @@ import { Dashboard } from './screens/Dashboard'
 import { EditorScreen } from './screens/EditorScreen'
 import { Library } from './screens/Library'
 import { NewProject } from './screens/NewProject'
+import { Scan } from './screens/Scan'
 import { Settings } from './screens/Settings'
 import { Welcome } from './screens/Welcome'
 
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/app" element={<RequireUser><AppShell /></RequireUser>}>
             <Route index element={<Dashboard />} />
             <Route path="new" element={<NewProject />} />
+            <Route path="new/scan" element={<Scan />} />
             <Route path="library" element={<Library />} />
             <Route path="settings" element={<Settings />} />
           </Route>

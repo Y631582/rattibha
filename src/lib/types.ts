@@ -110,6 +110,17 @@ export interface User {
   avatarColor: string
 }
 
+export interface ScanPhoto {
+  id: string
+  projectId: string
+  /** which guided view this picture answers, e.g. wall-1 or door */
+  viewId: string
+  dataUrl: string
+  brightness: number
+  sharpness: number
+  createdAt: number
+}
+
 export interface PersonalFurniture {
   id: string
   userId: string

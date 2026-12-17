@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowLeft, ArrowRight, Check, DoorOpen, RectangleHorizontal, Ruler, Square, Trash2, Waypoints } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Camera, Check, DoorOpen, RectangleHorizontal, Ruler, Square, Trash2, Waypoints } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FloorPlan } from '../components/FloorPlan'
@@ -166,6 +166,19 @@ export function NewProject() {
                   {t('wizard.polyHint')}
                 </p>
               )}
+
+              <button
+                onClick={() => navigate('/app/new/scan')}
+                className="flex w-full items-center gap-3 rounded-xl border border-dashed border-brand-300 bg-brand-50/50 p-3 text-start transition hover:border-brand-400 dark:border-brand-700 dark:bg-brand-900/20"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-600 text-white"><Camera size={17} /></span>
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-bold text-brand-800 dark:text-brand-100">امسح الأوضة بالصور</span>
+                  <span className="block text-[11px] leading-snug text-ink-500 dark:text-ink-300">
+                    نمشي على الحيوط حيطة حيطة، وتكتب طول كل واحدة. بدل ما تدخل الأبعاد بإيدك من غير ما تشوف الأوضة.
+                  </span>
+                </span>
+              </button>
             </div>
           )}
 

@@ -150,6 +150,15 @@ function FurnitureLayer() {
   )
 }
 
+function Unit({ value, unit }: { value: string; unit: string }) {
+  return (
+    <>
+      <span style={{ direction: 'ltr', unicodeBidi: 'isolate' }}>{value}</span>
+      {` ${unit}`}
+    </>
+  )
+}
+
 const GREEN = '#0F5A49'
 const AMBER = '#C08F2F'
 
@@ -187,7 +196,7 @@ function MeasureLayer() {
             />
             <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[mx, 0.42, mz]} style={{ pointerEvents: 'none' }}>
               <span style={{ background: GREEN, color: '#fff', fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
-                {w.length.toFixed(2)} م
+                <Unit value={w.length.toFixed(2)} unit="متر" />
               </span>
             </Html>
           </group>
@@ -198,13 +207,13 @@ function MeasureLayer() {
       <Line points={[[b.minX, 0.02, b.maxZ + 0.55], [b.maxX, 0.02, b.maxZ + 0.55]]} color={AMBER} lineWidth={1.6} />
       <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[(b.minX + b.maxX) / 2, 0.02, b.maxZ + 0.55]} style={{ pointerEvents: 'none' }}>
         <span style={{ background: AMBER, color: '#1A222D', fontSize: 11, fontWeight: 800, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
-          {(b.maxX - b.minX).toFixed(2)} م
+          <Unit value={(b.maxX - b.minX).toFixed(2)} unit="متر" />
         </span>
       </Html>
       <Line points={[[b.minX - 0.55, 0.02, b.minZ], [b.minX - 0.55, 0.02, b.maxZ]]} color={AMBER} lineWidth={1.6} />
       <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[b.minX - 0.55, 0.02, (b.minZ + b.maxZ) / 2]} style={{ pointerEvents: 'none' }}>
         <span style={{ background: AMBER, color: '#1A222D', fontSize: 11, fontWeight: 800, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
-          {(b.maxZ - b.minZ).toFixed(2)} م
+          <Unit value={(b.maxZ - b.minZ).toFixed(2)} unit="متر" />
         </span>
       </Html>
 
@@ -217,7 +226,7 @@ function MeasureLayer() {
           />
           <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[0, 0.02, sel.size.depth / 2 + 0.12]} style={{ pointerEvents: 'none' }}>
             <span style={{ background: GREEN, color: '#fff', fontSize: 10.5, fontWeight: 700, padding: '1px 5px', borderRadius: 5, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
-              {Math.round(sel.size.width * 100)} سم
+              <Unit value={String(Math.round(sel.size.width * 100))} unit="سم" />
             </span>
           </Html>
           <Line
@@ -226,7 +235,7 @@ function MeasureLayer() {
           />
           <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[sel.size.width / 2 + 0.12, 0.02, 0]} style={{ pointerEvents: 'none' }}>
             <span style={{ background: GREEN, color: '#fff', fontSize: 10.5, fontWeight: 700, padding: '1px 5px', borderRadius: 5, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
-              {Math.round(sel.size.depth * 100)} سم
+              <Unit value={String(Math.round(sel.size.depth * 100))} unit="سم" />
             </span>
           </Html>
           <Line
@@ -235,7 +244,7 @@ function MeasureLayer() {
           />
           <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[-sel.size.width / 2, sel.size.height / 2, sel.size.depth / 2]} style={{ pointerEvents: 'none' }}>
             <span style={{ background: AMBER, color: '#1A222D', fontSize: 10.5, fontWeight: 800, padding: '1px 5px', borderRadius: 5, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
-              {Math.round(sel.size.height * 100)} سم
+              <Unit value={String(Math.round(sel.size.height * 100))} unit="سم" />
             </span>
           </Html>
 

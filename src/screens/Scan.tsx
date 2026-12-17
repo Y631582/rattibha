@@ -3,15 +3,51 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, Button, Field, NumberInput, Select } from '../components/ui'
 import { db } from '../lib/db'
-import { fmtArea, roomPolygon, wallsOf } from '../lib/geometry'
+import { fmtArea, polygonBounds, roomPolygon, wallsOf } from '../lib/geometry'
 import { t } from '../lib/i18n'
 import { newProject } from '../lib/project'
-import type { Opening } from '../lib/types'
+import type { Opening, RoomSpec } from '../lib/types'
 import { analysePhoto, readPhoto, roomFromWalls, scanViews, shrinkPhoto, type PhotoCheck, type ScanView } from '../lib/scan'
 import { useSession } from '../lib/session'
 import { uid } from '../lib/geometry'
 
 type Shot = { dataUrl: string; thumb: string; check: PhotoCheck }
+
+/** The room as it is being built, with the walls numbered in walking order. */
+function WallOrder({ room }: { room: RoomSpec }) {
+  const poly = roomPolygon(room)
+  const walls = wallsOf(poly)
+  const b = polygonBounds(poly)
+  const pad = 0.6
+  const w = b.maxX - b.minX + pad * 2
+  const h = b.maxZ - b.minZ + pad * 2
+  const tx = (x: number) => x - b.minX + pad
+  const tz = (z: number) => z - b.minZ + pad
+  const points = poly.map((p) => `${tx(p.x).toFixed(2)},${tz(p.z).toFixed(2)}`).join(' ')
+
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-36 w-full" role="img" aria-label="ترتيب الحيوط">
+      <polygon points={points} fill="#F4EFE5" stroke="#0F5A49" strokeWidth={0.05} strokeLinejoin="round" />
+      {walls.map((wall) => {
+        const mx = (wall.a.x + wall.b.x) / 2 + wall.normal.x * 0.32
+        const mz = (wall.a.z + wall.b.z) / 2 + wall.normal.z * 0.32
+        const sx = (wall.a.x + wall.b.x) / 2 - wall.normal.x * 0.02
+        const sz = (wall.a.z + wall.b.z) / 2 - wall.normal.z * 0.02
+        return (
+          <g key={wall.index}>
+            <circle cx={tx(mx)} cy={tz(mz)} r={0.26} fill="#0F5A49" />
+            <text x={tx(mx)} y={tz(mz)} textAnchor="middle" dominantBaseline="central"
+              fontSize={0.3} fontWeight="700" fill="#fff" style={{ fontFamily: 'Cairo, sans-serif' }}>
+              {wall.index + 1}
+            </text>
+            {/* walking direction */}
+            <line x1={tx(sx)} y1={tz(sz)} x2={tx(mx + wall.normal.x * -0.05)} y2={tz(mz + wall.normal.z * -0.05)} stroke="#C08F2F" strokeWidth={0.03} />
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
 
 export function Scan() {
   const { user } = useSession()
@@ -194,6 +230,12 @@ export function Scan() {
         <p className="mt-0.5 text-[11.5px] text-ink-400">
           اكتب طول كل حيطة بالمتر زي ما قستها. لو الحيطة المقابلة مختلفة، بنقفل الأوضة على المتوسط ونقولك.
         </p>
+        <div className="mt-2 flex items-center gap-3 rounded-lg bg-ink-50 p-2 dark:bg-ink-800">
+          <div className="w-24 shrink-0"><WallOrder room={built.room} /></div>
+          <p className="text-[11px] leading-relaxed text-ink-500 dark:text-ink-300">
+            الأرقام دي هي ترتيب الحيوط وإنت بتلف حوالين الأوضة. اكتب الطول في الخانة اللي بنفس الرقم.
+          </p>
+        </div>
         <div className="mt-2 grid grid-cols-2 gap-2">
           {activeLengths.map((_, i) => (
             <Field key={i} label={`الحيطة ${i + 1}`}>

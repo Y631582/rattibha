@@ -1,5 +1,6 @@
 import { Copy, Eye, EyeOff, Lock, Trash2, Unlock } from 'lucide-react'
 import { analyze } from '../lib/analysis'
+import { roomPolygon, wallsOf } from '../lib/geometry'
 import { CATALOG_BY_ID } from '../lib/catalog'
 import type { MaterialKind } from '../lib/types'
 import { useEditor } from '../store/editor'
@@ -24,6 +25,8 @@ export function PropertiesPanel() {
   const remove = useEditor((s) => s.removeFurniture)
   const duplicate = useEditor((s) => s.duplicateFurniture)
   const beginChange = useEditor((s) => s.beginChange)
+  const setMount = useEditor((s) => s.setMount)
+  const slideOnWall = useEditor((s) => s.slideOnWall)
 
   const item = project.design.furniture.find((f) => f.id === selectedId)
 
@@ -104,6 +107,57 @@ export function PropertiesPanel() {
           <Field label="Z"><NumberInput value={item.position.z * 100} onChange={(v) => setPos({ z: v / 100 })} step={5} suffix="سم" /></Field>
           <Field label="دوران"><NumberInput value={Math.round((item.rotationY * 180) / Math.PI)} onChange={(v) => { beginChange(); update(item.id, { rotationY: (v * Math.PI) / 180 }) }} step={15} suffix="°" /></Field>
         </div>
+      </div>
+
+      <div>
+        <p className="mb-1.5 text-[12px] font-bold text-ink-600 dark:text-ink-200">المكان</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => { beginChange(); setMount(item.id, 'floor') }}
+            className={`rounded-lg border px-2 py-1.5 text-[11.5px] font-bold transition ${item.mount !== 'wall' ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200' : 'border-ink-200 text-ink-500 dark:border-ink-700 dark:text-ink-300'}`}
+          >
+            على الأرض
+          </button>
+          <button
+            onClick={() => { beginChange(); setMount(item.id, 'wall') }}
+            className={`rounded-lg border px-2 py-1.5 text-[11.5px] font-bold transition ${item.mount === 'wall' ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200' : 'border-ink-200 text-ink-500 dark:border-ink-700 dark:text-ink-300'}`}
+          >
+            على الحيطة
+          </button>
+        </div>
+        {item.mount === 'wall' && (() => {
+          const walls = wallsOf(roomPolygon(project.room))
+          const wall = walls[item.wallIndex ?? 0] ?? walls[0]
+          const along = wall ? (item.position.x - wall.a.x) * wall.dir.x + (item.position.z - wall.a.z) * wall.dir.z : 0
+          const max = wall ? Math.max(item.size.width / 2, wall.length - item.size.width / 2) : 4
+          return (
+            <div className="mt-2 space-y-2">
+              <Field label={`بعده عن أول الحيطة (${(wall?.length ?? 0).toFixed(2)} م)`}>
+                <input
+                  type="range"
+                  min={Math.round((item.size.width / 2) * 100)}
+                  max={Math.round(max * 100)}
+                  step={5}
+                  value={Math.round(along * 100)}
+                  onChange={(e) => slideOnWall(item.id, Number(e.target.value) / 100, item.position.y)}
+                  className="w-full accent-brand-600"
+                  data-wall-slide="1"
+                />
+              </Field>
+              <Field label="ارتفاعه عن الأرض">
+                <NumberInput
+                  value={Math.round(item.position.y * 100)}
+                  step={5}
+                  min={0}
+                  max={260}
+                  suffix="سم"
+                  onChange={(v) => slideOnWall(item.id, along, v / 100)}
+                />
+              </Field>
+              <p className="text-[10.5px] text-ink-400">القطعة مسنودة على الحيطة ومش واقفة في الأرض، فمش بتتحسب في مساحة المرور.</p>
+            </div>
+          )
+        })()}
       </div>
 
       <div>

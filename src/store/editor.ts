@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { CATALOG_BY_ID } from '../lib/catalog'
-import { uid } from '../lib/geometry'
+import { placeOnWall, uid } from '../lib/geometry'
 import type { DesignState, FurnitureInstance, MaterialKind, Project, RoomSpec, SurfaceStyle } from '../lib/types'
 import type { WalkPath } from '../lib/walk'
 
@@ -54,6 +54,8 @@ export interface EditorStore {
   setWallStyle: (wallIndex: number, patch: Partial<SurfaceStyle>) => void
   setRoom: (room: RoomSpec) => void
   restoreDesign: (room: RoomSpec, design: DesignState) => void
+  setMount: (id: string, mount: 'floor' | 'wall') => void
+  slideOnWall: (id: string, along: number, height: number) => void
   undo: () => void
   redo: () => void
   markSaving: () => void
@@ -209,6 +211,38 @@ export const useEditor = create<EditorStore>((set, get) => ({
       },
       history: [...history, clone(project.design)].slice(-40),
       future: [],
+      saveState: 'dirty',
+    })
+  },
+
+  setMount: (id, mount) => {
+    const { project, history } = get()
+    if (!project) return
+    const f = project.design.furniture.find((x) => x.id === id)
+    if (!f) return
+    const next = mount === 'wall'
+      ? { ...f, mount, ...placeOnWall(f, project.room) }
+      : { ...f, mount: 'floor' as const, wallIndex: undefined, position: { ...f.position, y: 0 } }
+    set({
+      project: { ...project, design: { ...project.design, furniture: project.design.furniture.map((x) => (x.id === id ? next : x)) }, updatedAt: Date.now() },
+      history: [...history, clone(project.design)].slice(-40),
+      future: [],
+      saveState: 'dirty',
+    })
+  },
+
+  slideOnWall: (id, along, height) => {
+    const { project } = get()
+    if (!project) return
+    const f = project.design.furniture.find((x) => x.id === id)
+    if (!f || f.mount !== 'wall') return
+    const placed = placeOnWall(f, project.room, along, height)
+    set({
+      project: {
+        ...project,
+        design: { ...project.design, furniture: project.design.furniture.map((x) => (x.id === id ? { ...x, ...placed } : x)) },
+        updatedAt: Date.now(),
+      },
       saveState: 'dirty',
     })
   },

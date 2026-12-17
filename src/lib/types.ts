@@ -48,6 +48,10 @@ export interface FurnitureInstance {
   material: MaterialKind
   locked: boolean
   hidden: boolean
+  /** 'wall' hangs the piece on a wall face; 'floor' (default) stands it on the floor */
+  mount?: 'floor' | 'wall'
+  /** which wall it hangs on, when mounted */
+  wallIndex?: number
 }
 
 export interface SurfaceStyle {

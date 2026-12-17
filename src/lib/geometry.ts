@@ -351,3 +351,50 @@ export function fmtLen(m: number): string {
 export function fmtArea(m2: number): string {
   return `${m2.toFixed(2)} م²`
 }
+
+/**
+ * Put a piece on a wall face: it slides along the wall (`along`, meters from
+ * the wall's start) and hangs at `height` above the floor, with its back on the
+ * wall and its front into the room.
+ */
+export function placeOnWall(
+  item: { position: Pt; size: { width: number; depth: number } },
+  room: RoomSpec,
+  along?: number,
+  height?: number,
+): { position: { x: number; y: number; z: number }; rotationY: number; wallIndex: number } {
+  const poly = roomPolygon(room)
+  const walls = wallsOf(poly)
+  let best = walls[0]
+  let bestD = Infinity
+  for (const w of walls) {
+    const d = Math.min(
+      pointSegmentDistance(item.position, w.a, w.b),
+      Math.abs(w.length),
+    )
+    if (d < bestD) { bestD = d; best = w }
+  }
+  const halfW = item.size.width / 2
+  const maxT = Math.max(halfW, best.length - halfW)
+  const t = Math.min(Math.max(halfW, along ?? best.length / 2), maxT)
+  const offset = (room.wallThickness ?? 0.12) / 2 + item.size.depth / 2
+  return {
+    position: {
+      x: +(best.a.x + best.dir.x * t + best.normal.x * offset).toFixed(3),
+      y: +(height ?? 1.2).toFixed(3),
+      z: +(best.a.z + best.dir.z * t + best.normal.z * offset).toFixed(3),
+    },
+    rotationY: Math.atan2(-best.normal.x, -best.normal.z),
+    wallIndex: best.index,
+  }
+}
+
+function pointSegmentDistance(p: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x
+  const dz = b.z - a.z
+  const l2 = dx * dx + dz * dz
+  if (l2 === 0) return Math.hypot(p.x - a.x, p.z - a.z)
+  let t = ((p.x - a.x) * dx + (p.z - a.z) * dz) / l2
+  t = Math.max(0, Math.min(1, t))
+  return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t))
+}

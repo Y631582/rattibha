@@ -57,6 +57,8 @@ export interface Analysis {
 }
 
 export function isObstacle(f: FurnitureInstance): boolean {
+  // something hanging on a wall does not block the floor
+  if (f.mount === 'wall') return false
   const cat = CATALOG_BY_ID[f.catalogId]
   return cat ? cat.obstacle !== false : true
 }

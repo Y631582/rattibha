@@ -63,6 +63,19 @@ export interface DesignState {
   ceiling: SurfaceStyle
   lighting: 'day' | 'night'
   viewMode: 'realistic' | 'engineering'
+  /** dimension lines and labels in the 3D viewport */
+  showDims?: boolean
+  /** clearance rules in meters, configurable from the analysis panel */
+  rules?: ClearanceRules
+}
+
+export interface ClearanceRules {
+  /** free gap kept between furniture for walking */
+  walkway: number
+  /** depth kept clear in front of a door */
+  door: number
+  /** depth needed in front of drawers and doors on furniture */
+  drawer: number
 }
 
 export interface Project {

@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { analyze } from '../lib/analysis'
 import { fmtArea, fmtLen } from '../lib/geometry'
 import { t } from '../lib/i18n'
+import { Field, NumberInput } from '../components/ui'
 import { useEditor } from '../store/editor'
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -19,6 +20,9 @@ export function AnalysisPanel() {
   const project = useEditor((s) => s.project)!
   const select = useEditor((s) => s.select)
   const result = useMemo(() => analyze(project), [project])
+  const rules = result.rules
+  const patchDesign = useEditor((s) => s.patchDesign)
+  const beginChange = useEditor((s) => s.beginChange)
 
   return (
     <div className="space-y-4 p-4">
@@ -29,6 +33,32 @@ export function AnalysisPanel() {
         <Stat label={t('analysis.volume')} value={`${result.volume.toFixed(1)} م³`} />
         <Stat label={t('analysis.wallArea')} value={fmtArea(result.wallArea)} />
         <Stat label={t('analysis.minGap')} value={result.minGap ? fmtLen(result.minGap) : '—'} />
+      </div>
+
+      <div className="rounded-xl border border-ink-200 p-3 dark:border-ink-700">
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-[12px] font-bold text-ink-600 dark:text-ink-200">قواعد المسافات</p>
+          <button
+            onClick={() => { beginChange(); patchDesign({ rules: undefined }) }}
+            className="text-[10.5px] font-bold text-brand-700 dark:text-brand-300"
+          >
+            القيم الافتراضية
+          </button>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="المرور">
+            <NumberInput value={Math.round(rules.walkway * 100)} step={5} min={20} suffix="سم"
+              onChange={(v) => { beginChange(); patchDesign({ rules: { ...rules, walkway: Math.max(0.2, v / 100) } }) }} />
+          </Field>
+          <Field label="الباب">
+            <NumberInput value={Math.round(rules.door * 100)} step={5} min={30} suffix="سم"
+              onChange={(v) => { beginChange(); patchDesign({ rules: { ...rules, door: Math.max(0.3, v / 100) } }) }} />
+          </Field>
+          <Field label="الأدراج">
+            <NumberInput value={Math.round(rules.drawer * 100)} step={5} min={20} suffix="سم"
+              onChange={(v) => { beginChange(); patchDesign({ rules: { ...rules, drawer: Math.max(0.2, v / 100) } }) }} />
+          </Field>
+        </div>
       </div>
 
       <div className="h-2 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-700">

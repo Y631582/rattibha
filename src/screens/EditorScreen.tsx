@@ -185,9 +185,10 @@ export function EditorScreen() {
   const floorArea = useMemo(() => (project ? polygonArea(roomPolygon(project.room)) : 0), [project])
 
   const openPanel = useCallback((p: 'add' | 'walls' | 'analysis') => {
-    setPanel(p)
+    // set the panel outright: setPanel toggles, which would close it on mobile
+    useEditor.setState({ panel: p })
     setPanelOpen(true)
-  }, [setPanel])
+  }, [])
 
   if (missing) {
     return (
@@ -262,7 +263,7 @@ export function EditorScreen() {
 
         {/* view controls */}
         <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-center px-2">
-          <div className="pointer-events-auto flex items-center gap-1 rounded-xl bg-white/92 p-1 shadow-lift backdrop-blur dark:bg-ink-800/92">
+          <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl bg-white/92 p-1 shadow-lift backdrop-blur dark:bg-ink-800/92">
             {(['iso', 'top', 'front', 'side'] as const).map((v) => (
               <button
                 key={v}
@@ -287,6 +288,13 @@ export function EditorScreen() {
             >
               <Grid3x3 size={13} /> 5 سم
             </button>
+            <button
+              onClick={() => useEditor.getState().patchDesign({ showDims: !project.design.showDims })}
+              className={clsx('flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-bold transition', project.design.showDims ? 'bg-brand-600 text-white' : 'text-ink-500 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-700')}
+              title="خطوط القياس"
+            >
+              <Ruler size={13} /> قياس
+            </button>
           </div>
         </div>
 
@@ -307,7 +315,7 @@ export function EditorScreen() {
         {/* panel */}
         <div className={clsx(
           'absolute z-10 flex flex-col overflow-hidden bg-white shadow-lift transition-transform dark:bg-ink-800',
-          'inset-x-0 bottom-0 max-h-[62%] rounded-t-2xl',
+          'inset-x-0 bottom-[62px] max-h-[52%] rounded-t-2xl',
           'lg:inset-y-3 lg:bottom-3 lg:start-auto lg:end-3 lg:w-[330px] lg:max-h-none lg:rounded-2xl',
           panelOpen ? 'translate-y-0' : 'translate-y-full lg:hidden',
         )}>
@@ -348,7 +356,7 @@ export function EditorScreen() {
         {/* mobile compare button */}
         <button
           onClick={() => setCompare(true)}
-          className="absolute end-2 top-14 z-10 flex h-9 items-center gap-1 rounded-xl bg-white/92 px-2.5 text-[11.5px] font-bold text-ink-600 shadow-lift backdrop-blur sm:hidden dark:bg-ink-800/92 dark:text-ink-200"
+          className="absolute end-2 top-32 z-10 flex h-9 items-center gap-1 rounded-xl bg-white/92 px-2.5 text-[11.5px] font-bold text-ink-600 shadow-lift backdrop-blur sm:hidden dark:bg-ink-800/92 dark:text-ink-200"
         >
           <ArrowLeftRight size={14} /> {t('editor.compare')}
         </button>

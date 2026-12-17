@@ -23,6 +23,8 @@ export interface CatalogItem {
   material: MaterialKind
   /** false for things that lie flat on the floor and shouldn't count as obstacles */
   obstacle?: boolean
+  /** opens drawers or doors on its front face, so it needs clearance there */
+  drawers?: boolean
   parts: Part[]
 }
 
@@ -73,7 +75,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: 'wardrobe', name: 'دولاب', category: 'bedroom',
-    size: { width: 1.8, height: 2.2, depth: 0.6 }, color: '#B7A28A', material: 'wood',
+    size: { width: 1.8, height: 2.2, depth: 0.6 }, color: '#B7A28A', material: 'wood', drawers: true,
     parts: [
       { role: 'main', x: 0.5, y: 0.52, z: 0.5, w: 1, h: 0.94, d: 1 },
       { role: 'dark', x: 0.5, y: 0.02, z: 0.5, w: 0.97, h: 0.04, d: 0.95 },
@@ -85,7 +87,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: 'nightstand', name: 'كومودينو', category: 'bedroom',
-    size: { width: 0.45, height: 0.55, depth: 0.4 }, color: '#B7A28A', material: 'wood',
+    size: { width: 0.45, height: 0.55, depth: 0.4 }, color: '#B7A28A', material: 'wood', drawers: true,
     parts: [
       { role: 'main', x: 0.5, y: 0.5, z: 0.5, w: 1, h: 1, d: 1 },
       { role: 'dark', x: 0.5, y: 0.72, z: 0.02, w: 0.86, h: 0.01, d: 0.02 },
@@ -94,7 +96,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: 'dresser', name: 'تسريحة', category: 'bedroom',
-    size: { width: 1.2, height: 0.8, depth: 0.5 }, color: '#B7A28A', material: 'wood',
+    size: { width: 1.2, height: 0.8, depth: 0.5 }, color: '#B7A28A', material: 'wood', drawers: true,
     parts: [
       { role: 'main', x: 0.5, y: 0.5, z: 0.5, w: 1, h: 1, d: 1 },
       { role: 'accent', x: 0.5, y: 0.82, z: 0.02, w: 0.9, h: 0.24, d: 0.03 },
@@ -181,7 +183,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: 'shelf', name: 'رفوف', category: 'storage',
-    size: { width: 0.9, height: 1.8, depth: 0.32 }, color: '#B7A28A', material: 'wood',
+    size: { width: 0.9, height: 1.8, depth: 0.32 }, color: '#B7A28A', material: 'wood', drawers: true,
     parts: [
       { role: 'main', x: 0.03, y: 0.5, z: 0.5, w: 0.06, h: 1, d: 1 },
       { role: 'main', x: 0.97, y: 0.5, z: 0.5, w: 0.06, h: 1, d: 1 },
@@ -195,7 +197,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: 'cabinet', name: 'دولاب تخزين', category: 'storage',
-    size: { width: 1.0, height: 1.0, depth: 0.45 }, color: '#B7A28A', material: 'wood',
+    size: { width: 1.0, height: 1.0, depth: 0.45 }, color: '#B7A28A', material: 'wood', drawers: true,
     parts: [
       { role: 'main', x: 0.5, y: 0.52, z: 0.5, w: 1, h: 0.96, d: 1 },
       { role: 'accent', x: 0.5, y: 0.52, z: 0.02, w: 0.92, h: 0.88, d: 0.03 },
@@ -204,7 +206,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: 'kitchen-counter', name: 'وحدة مطبخ', category: 'kitchen',
-    size: { width: 1.2, height: 0.9, depth: 0.6 }, color: '#D6D2CA', material: 'stone',
+    size: { width: 1.2, height: 0.9, depth: 0.6 }, color: '#D6D2CA', material: 'stone', drawers: true,
     parts: [
       { role: 'main', x: 0.5, y: 0.94, z: 0.5, w: 1, h: 0.07, d: 1 },
       { role: 'white', x: 0.5, y: 0.45, z: 0.5, w: 0.96, h: 0.86, d: 0.92 },
@@ -215,7 +217,7 @@ export const CATALOG: CatalogItem[] = [
   },
   {
     id: 'fridge', name: 'تلاجة', category: 'kitchen',
-    size: { width: 0.7, height: 1.8, depth: 0.7 }, color: '#C9CDD2', material: 'metal',
+    size: { width: 0.7, height: 1.8, depth: 0.7 }, color: '#C9CDD2', material: 'metal', drawers: true,
     parts: [
       { role: 'main', x: 0.5, y: 0.5, z: 0.5, w: 1, h: 1, d: 1 },
       { role: 'dark', x: 0.5, y: 0.68, z: 0.02, w: 0.98, h: 0.01, d: 0.03 },

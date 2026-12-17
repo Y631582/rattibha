@@ -1,11 +1,12 @@
 import clsx from 'clsx'
-import { BookmarkPlus, Check, Plus, Search, Trash2 } from 'lucide-react'
+import { BookmarkPlus, Check, Pencil, Plus, Ruler, Search, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Badge, Button, Card, EmptyState, Input, Modal, Select } from '../components/ui'
+import { Badge, Button, Card, ColorRow, EmptyState, Field, Input, Modal, NumberInput, Select } from '../components/ui'
 import { CATALOG, CATALOG_BY_ID, CATEGORY_LABEL, CATEGORY_ORDER, ROLE_COLORS } from '../lib/catalog'
 import { db } from '../lib/db'
 import { fmtLen, uid } from '../lib/geometry'
+import type { MaterialKind } from '../lib/types'
 import { t } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import type { FurnitureCategory, PersonalFurniture, Project } from '../lib/types'
@@ -44,6 +45,25 @@ export function Library() {
   const [target, setTarget] = useState<CatalogItem | null>(null)
   const [projectId, setProjectId] = useState('')
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
+  const [custom, setCustom] = useState<PersonalFurniture | null>(null)
+
+  const blankCustom = (baseId = 'wardrobe'): PersonalFurniture => {
+    const base = CATALOG_BY_ID[baseId] ?? CATALOG[0]
+    return {
+      id: '', userId: user?.id ?? '', name: base.name, category: base.category, baseId,
+      size: { ...base.size }, color: base.color, material: base.material, note: '', createdAt: Date.now(),
+    }
+  }
+
+  const saveCustom = async () => {
+    if (!user || !custom || !custom.name.trim()) return
+    const record = { ...custom, name: custom.name.trim() }
+    if (record.id) await db.personalFurniture.put(record)
+    else await db.personalFurniture.add({ ...record, id: uid('pf') })
+    setCustom(null)
+    setTab('personal')
+    await load()
+  }
 
   const load = useCallback(async () => {
     if (!user) return
@@ -145,6 +165,11 @@ export function Library() {
             </button>
           ))}
         </div>
+        {tab === 'personal' && (
+          <Button size="sm" className="ms-auto" onClick={() => setCustom(blankCustom())}>
+            <Plus size={14} /> قطعة بمقاساتك
+          </Button>
+        )}
         {tab === 'catalog' && (
           <div className="relative ms-auto w-full sm:w-56">
             <Search size={15} className="pointer-events-none absolute inset-y-0 start-2.5 my-auto text-ink-300" />
@@ -210,6 +235,7 @@ export function Library() {
                     </div>
                     <div className="flex flex-col gap-1">
                       <Button size="sm" onClick={() => void addPersonalToProject(pf)} disabled={!projectId}><Plus size={13} /></Button>
+                      <Button size="sm" variant="ghost" onClick={() => setCustom(pf)} title="عدّل المقاس"><Pencil size={13} /></Button>
                       <Button size="sm" variant="ghost" onClick={async () => { await db.personalFurniture.delete(pf.id); await load() }}><Trash2 size={13} /></Button>
                     </div>
                   </Card>
@@ -219,6 +245,61 @@ export function Library() {
           )}
         </div>
       )}
+
+      <Modal
+        open={!!custom}
+        onClose={() => setCustom(null)}
+        title={custom?.id ? 'عدّل القطعة' : 'قطعة أثاث بمقاساتك'}
+        wide
+        footer={<><Button variant="ghost" onClick={() => setCustom(null)}>{t('common.cancel')}</Button><Button onClick={() => void saveCustom()}>{t('common.save')}</Button></>}
+      >
+        {custom && (
+          <div className="space-y-3">
+            <p className="text-[12px] leading-relaxed text-ink-500 dark:text-ink-300">
+              اختار الشكل الأساسي، وحدّد المقاس الحقيقي بالسنتيمتر. القطعة بتتحفظ في مكتبتك وتفضل متاحة في أي مشروع.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="الشكل الأساسي">
+                <Select
+                  value={custom.baseId}
+                  onChange={(v) => {
+                    const base = CATALOG_BY_ID[v]
+                    setCustom({ ...custom, baseId: v, name: custom.name || base.name, category: base.category, size: { ...base.size }, color: base.color, material: base.material })
+                  }}
+                >
+                  {CATALOG.map((c) => <option key={c.id} value={c.id}>{c.name} — {CATEGORY_LABEL[c.category]}</option>)}
+                </Select>
+              </Field>
+              <Field label="اسم القطعة">
+                <Input value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} />
+              </Field>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <Field label="العرض"><NumberInput value={Math.round(custom.size.width * 100)} step={5} min={10} suffix="سم"
+                onChange={(v) => setCustom({ ...custom, size: { ...custom.size, width: Math.max(0.1, v / 100) } })} /></Field>
+              <Field label="العمق"><NumberInput value={Math.round(custom.size.depth * 100)} step={5} min={10} suffix="سم"
+                onChange={(v) => setCustom({ ...custom, size: { ...custom.size, depth: Math.max(0.1, v / 100) } })} /></Field>
+              <Field label="الارتفاع"><NumberInput value={Math.round(custom.size.height * 100)} step={5} min={5} suffix="سم"
+                onChange={(v) => setCustom({ ...custom, size: { ...custom.size, height: Math.max(0.05, v / 100) } })} /></Field>
+            </div>
+            <Field label="اللون">
+              <ColorRow value={custom.color} colors={['#C9BFB2', '#EFE9DE', '#B7A28A', '#8A5A38', '#7C8794', '#3C4652', '#4C7A4A', '#B99E80', '#EFE6D2', '#22262B']}
+                onChange={(c) => setCustom({ ...custom, color: c })} />
+            </Field>
+            <Field label="الخامة">
+              <Select value={custom.material} onChange={(v) => setCustom({ ...custom, material: v as MaterialKind })}>
+                {[['fabric', 'قماش'], ['wood', 'خشب'], ['metal', 'معدن'], ['glass', 'زجاج'], ['stone', 'حجر'], ['rattan', 'قش'], ['paint', 'دهان']].map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="ملاحظة (اختياري)">
+              <Input value={custom.note} onChange={(e) => setCustom({ ...custom, note: e.target.value })} placeholder="مثال: الدولاب اللي عندي في الأوضة" />
+            </Field>
+            <p className="flex items-center gap-1.5 text-[11px] text-ink-400"><Ruler size={12} /> المقاس ده هو اللي هيستخدم في حساب المساحات والتداخل.</p>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={!!target}

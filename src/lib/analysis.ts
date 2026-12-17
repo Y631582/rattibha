@@ -1,9 +1,15 @@
 import { CATALOG_BY_ID } from './catalog'
 import {
   obbCorners, obbDistance, obbOverlap, pointInPolygon, polygonArea,
-  roomPolygon, wallsOf, type Obb,
+  roomPolygon, wallsOf, type Obb, type Wall,
 } from './geometry'
-import type { DesignState, FurnitureInstance, Project } from './types'
+import type { ClearanceRules, DesignState, FurnitureInstance, Project, Pt } from './types'
+
+export const DEFAULT_RULES: ClearanceRules = { walkway: 0.6, door: 0.9, drawer: 0.55 }
+
+export function rulesOf(design?: DesignState): ClearanceRules {
+  return { ...DEFAULT_RULES, ...(design?.rules ?? {}) }
+}
 
 export interface Finding {
   id: string
@@ -22,7 +28,12 @@ export interface Analysis {
   collisions: { a: string; b: string }[]
   outside: string[]
   doorBlocks: { door: string; item: string }[]
+  drawerBlocks: { item: string; blocker: string }[]
+  drawerWalls: string[]
+  /** distance from each item's box to the nearest wall, in meters */
+  wallGaps: Record<string, number>
   minGap: number
+  rules: ClearanceRules
   findings: Finding[]
 }
 
@@ -35,8 +46,45 @@ export function obbOf(f: FurnitureInstance): Obb {
   return { cx: f.position.x, cz: f.position.z, hw: f.size.width / 2, hd: f.size.depth / 2, rot: f.rotationY }
 }
 
+/** The rectangle an open drawer or door needs in front of a piece. */
+export function drawerZone(f: FurnitureInstance, depth: number): Obb {
+  const c = Math.cos(f.rotationY)
+  const s = Math.sin(f.rotationY)
+  // local -Z is the front face for every catalogue piece with drawers
+  const fx = -s
+  const fz = -c
+  const offset = f.size.depth / 2 + depth / 2
+  return {
+    cx: f.position.x + fx * offset,
+    cz: f.position.z + fz * offset,
+    hw: f.size.width / 2,
+    hd: depth / 2,
+    rot: f.rotationY,
+  }
+}
+
+function pointSegmentDistance(p: Pt, a: Pt, b: Pt): number {
+  const dx = b.x - a.x
+  const dz = b.z - a.z
+  const len2 = dx * dx + dz * dz
+  if (len2 === 0) return Math.hypot(p.x - a.x, p.z - a.z)
+  let t = ((p.x - a.x) * dx + (p.z - a.z) * dz) / len2
+  t = Math.max(0, Math.min(1, t))
+  return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t))
+}
+
+function boxToWalls(f: FurnitureInstance, walls: Wall[]): number {
+  const corners = obbCorners(obbOf(f))
+  let best = Infinity
+  for (const p of corners) {
+    for (const w of walls) best = Math.min(best, pointSegmentDistance(p, w.a, w.b))
+  }
+  return best
+}
+
 export function analyze(project: Project, design?: DesignState): Analysis {
   const d = design ?? project.design
+  const rules = rulesOf(d)
   const poly = roomPolygon(project.room)
   const walls = wallsOf(poly)
   const H = project.room.height
@@ -60,24 +108,40 @@ export function analyze(project: Project, design?: DesignState): Analysis {
   }
 
   const outside: string[] = []
+  const wallGaps: Record<string, number> = {}
   for (const f of items) {
     const corners = obbCorners(obbOf(f))
-    const out = corners.some((c) => !pointInPolygon(c, poly))
-    if (out) outside.push(f.id)
+    if (corners.some((c) => !pointInPolygon(c, poly))) outside.push(f.id)
+    wallGaps[f.id] = boxToWalls(f, walls)
   }
 
-  // door swing zone: 90 cm deep, as wide as the door, inside the room
+  // door swing zone, depth from the rules
   const doorBlocks: { door: string; item: string }[] = []
   for (const o of project.room.openings) {
     if (o.type !== 'door') continue
     const wall = walls[o.wallIndex]
     if (!wall) continue
     const mid = o.offset + o.width / 2
-    const cx = wall.a.x + wall.dir.x * mid + wall.normal.x * 0.45
-    const cz = wall.a.z + wall.dir.z * mid + wall.normal.z * 0.45
-    const zone: Obb = { cx, cz, hw: o.width / 2, hd: 0.45, rot: wall.rotY }
+    const cx = wall.a.x + wall.dir.x * mid + wall.normal.x * (rules.door / 2)
+    const cz = wall.a.z + wall.dir.z * mid + wall.normal.z * (rules.door / 2)
+    const zone: Obb = { cx, cz, hw: o.width / 2, hd: rules.door / 2, rot: wall.rotY }
     for (const f of items) {
       if (obbOverlap(zone, obbOf(f))) doorBlocks.push({ door: o.id, item: f.id })
+    }
+  }
+
+  // drawer / door-front clearance on furniture that opens
+  const drawerBlocks: { item: string; blocker: string }[] = []
+  const drawerWalls: string[] = []
+  for (const f of items) {
+    const cat = CATALOG_BY_ID[f.catalogId]
+    if (!cat?.drawers) continue
+    const zone = drawerZone(f, rules.drawer)
+    const corners = obbCorners(zone)
+    if (corners.some((c) => !pointInPolygon(c, poly))) drawerWalls.push(f.id)
+    for (const g of items) {
+      if (g.id === f.id) continue
+      if (obbOverlap(zone, obbOf(g))) drawerBlocks.push({ item: f.id, blocker: g.id })
     }
   }
 
@@ -109,14 +173,28 @@ export function analyze(project: Project, design?: DesignState): Analysis {
     findings.push({
       id: `door-${b.door}-${b.item}`, level: 'error',
       title: 'الباب مش هيفتح',
-      detail: `«${nameOf(b.item)}» واقف في مساحة فتح الباب.`,
+      detail: `«${nameOf(b.item)}» واقف في مساحة فتح الباب (${Math.round(rules.door * 100)} سم).`,
     })
   }
-  if (items.length > 1 && minGap < 0.5 && minGap < Infinity) {
+  for (const b of drawerBlocks) {
+    findings.push({
+      id: `drawer-${b.item}-${b.blocker}`, level: 'error',
+      title: 'الأدراج مش هتفتح',
+      detail: `«${nameOf(b.item)}» محتاج ${Math.round(rules.drawer * 100)} سم قدامه، و«${nameOf(b.blocker)}» واقف في المسافة دي.`,
+    })
+  }
+  for (const id of drawerWalls) {
+    findings.push({
+      id: `drawer-wall-${id}`, level: 'error',
+      title: 'الأدراج هتخبط في الحيطة',
+      detail: `«${nameOf(id)}» قريب جدًا من الحيطة، ومحتاج ${Math.round(rules.drawer * 100)} سم قدامه عشان يفتح.`,
+    })
+  }
+  if (items.length > 1 && minGap < rules.walkway && minGap < Infinity) {
     findings.push({
       id: 'walk', level: 'warn',
       title: 'مساحة المرور ضيقة',
-      detail: `أقرب مسافة بين قطعتين ${Math.round(minGap * 100)} سم. الأفضل 60 سم على الأقل للمرور.`,
+      detail: `أقرب مسافة بين قطعتين ${Math.round(minGap * 100)} سم، والقاعدة بتاعتك ${Math.round(rules.walkway * 100)} سم.`,
     })
   }
   if (utilization > 65) {
@@ -130,13 +208,13 @@ export function analyze(project: Project, design?: DesignState): Analysis {
     findings.push({ id: 'no-openings', level: 'warn', title: 'مفيش أبواب أو شبابيك', detail: 'ضيفهم من تاب الحيطة عشان التحليل يبقى دقيق.' })
   }
   if (findings.length === 0) {
-    findings.push({ id: 'ok', level: 'ok', title: 'الترتيب سليم', detail: 'مفيش تداخل، ولا حاجة خارج الأوضة، والباب بيفتح.' })
+    findings.push({ id: 'ok', level: 'ok', title: 'الترتيب سليم', detail: 'مفيش تداخل، ولا حاجة خارج الأوضة، والباب والأدراج بيفتحوا.' })
   }
 
   return {
     floorArea, volume: floorArea * H, wallArea, footprint, freeArea, utilization,
-    collisions, outside, doorBlocks,
+    collisions, outside, doorBlocks, drawerBlocks, drawerWalls, wallGaps,
     minGap: minGap === Infinity ? 0 : minGap,
-    findings,
+    rules, findings,
   }
 }

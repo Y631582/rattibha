@@ -1,7 +1,9 @@
-import { ContactShadows, Edges, Grid, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls } from '@react-three/drei'
+import { ContactShadows, Edges, Grid, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
 import { Suspense, useEffect } from 'react'
 import * as THREE from 'three'
+import { CATALOG_BY_ID } from '../lib/catalog'
+import { polygonBounds, roomPolygon, wallsOf } from '../lib/geometry'
 import type { FurnitureInstance } from '../lib/types'
 import { useEditor } from '../store/editor'
 import { FurnitureMesh } from './FurnitureMesh'
@@ -16,7 +18,9 @@ function CameraRig() {
 
   useEffect(() => {
     const maxDim = Math.max(room.width, room.depth)
-    const d = maxDim * 0.95 + 1.6
+    // a portrait phone needs more distance for the same room to fit
+    const aspect = size.width / Math.max(1, size.height)
+    const d = (maxDim * 0.95 + 1.6) * (aspect < 1 ? 1.2 : 1)
     const h = room.height
     let pos: [number, number, number] = [d * 0.68, h * 1.15 + maxDim * 0.35, d * 0.68]
     if (view === 'top') pos = [0, maxDim * 1.75 + 1, 0.001]
@@ -28,7 +32,8 @@ function CameraRig() {
       cam.zoom = Math.min(size.width, size.height) / (maxDim * 1.5)
       cam.updateProjectionMatrix()
     }
-    const target = new THREE.Vector3(0, view === 'top' ? 0 : h * 0.45, 0)
+    // on a portrait phone the sheet covers the lower half, so aim lower to lift the room into view
+    const target = new THREE.Vector3(0, view === 'top' ? 0 : h * 0.45 - (aspect < 1 ? 1.15 : 0), 0)
     camera.lookAt(target)
     if (controls) { controls.target.copy(target); controls.update() }
   }, [view, camera, controls, room.width, room.depth, room.height, size.width, size.height])
@@ -36,8 +41,7 @@ function CameraRig() {
   return null
 }
 
-function Lights() {
-  const night = useEditor((s) => s.project!.design.lighting === 'night')
+function Lights() {  const night = useEditor((s) => s.project!.design.lighting === 'night')
   const engineering = useEditor((s) => s.project!.design.viewMode === 'engineering')
   const room = useEditor((s) => s.project!.room)
   const lamps = useEditor((s) => s.project!.design.furniture.filter((f) => f.category === 'lighting' && !f.hidden))
@@ -146,6 +150,110 @@ function FurnitureLayer() {
   )
 }
 
+const GREEN = '#0F5A49'
+const AMBER = '#C08F2F'
+
+/** Dimension lines drawn from the same geometry the analysis uses. */
+function MeasureLayer() {
+  const project = useEditor((s) => s.project)!
+  const selectedId = useEditor((s) => s.selectedId)
+  const design = project.design
+  if (!design.showDims) return null
+
+  const poly = roomPolygon(project.room)
+  const walls = wallsOf(poly)
+  const b = polygonBounds(poly)
+  const sel = design.furniture.find((f) => f.id === selectedId)
+  const rules = { drawer: 0.55, ...(design.rules ?? {}) }
+
+  return (
+    <group>
+      {/* wall lengths, just inside each wall */}
+      {walls.map((w) => {
+        const mx = (w.a.x + w.b.x) / 2 + w.normal.x * 0.45
+        const mz = (w.a.z + w.b.z) / 2 + w.normal.z * 0.45
+        return (
+          <group key={`wl-${w.index}`}>
+            <Line
+              points={[
+                [w.a.x + w.normal.x * 0.06, 0.02, w.a.z + w.normal.z * 0.06],
+                [w.b.x + w.normal.x * 0.06, 0.02, w.b.z + w.normal.z * 0.06],
+              ]}
+              color={GREEN}
+              lineWidth={1.4}
+              dashed
+              dashSize={0.08}
+              gapSize={0.05}
+            />
+            <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[mx, 0.42, mz]} style={{ pointerEvents: 'none' }}>
+              <span style={{ background: GREEN, color: '#fff', fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
+                {w.length.toFixed(2)} م
+              </span>
+            </Html>
+          </group>
+        )
+      })}
+
+      {/* overall width and depth, outside the room */}
+      <Line points={[[b.minX, 0.02, b.maxZ + 0.55], [b.maxX, 0.02, b.maxZ + 0.55]]} color={AMBER} lineWidth={1.6} />
+      <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[(b.minX + b.maxX) / 2, 0.02, b.maxZ + 0.55]} style={{ pointerEvents: 'none' }}>
+        <span style={{ background: AMBER, color: '#1A222D', fontSize: 11, fontWeight: 800, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
+          {(b.maxX - b.minX).toFixed(2)} م
+        </span>
+      </Html>
+      <Line points={[[b.minX - 0.55, 0.02, b.minZ], [b.minX - 0.55, 0.02, b.maxZ]]} color={AMBER} lineWidth={1.6} />
+      <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[b.minX - 0.55, 0.02, (b.minZ + b.maxZ) / 2]} style={{ pointerEvents: 'none' }}>
+        <span style={{ background: AMBER, color: '#1A222D', fontSize: 11, fontWeight: 800, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
+          {(b.maxZ - b.minZ).toFixed(2)} م
+        </span>
+      </Html>
+
+      {/* the selected piece: its own width, depth and height */}
+      {sel && (
+        <group position={[sel.position.x, 0, sel.position.z]} rotation-y={sel.rotationY}>
+          <Line
+            points={[[-sel.size.width / 2, 0.02, sel.size.depth / 2 + 0.12], [sel.size.width / 2, 0.02, sel.size.depth / 2 + 0.12]]}
+            color={GREEN} lineWidth={1.4}
+          />
+          <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[0, 0.02, sel.size.depth / 2 + 0.12]} style={{ pointerEvents: 'none' }}>
+            <span style={{ background: GREEN, color: '#fff', fontSize: 10.5, fontWeight: 700, padding: '1px 5px', borderRadius: 5, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
+              {Math.round(sel.size.width * 100)} سم
+            </span>
+          </Html>
+          <Line
+            points={[[sel.size.width / 2 + 0.12, 0.02, -sel.size.depth / 2], [sel.size.width / 2 + 0.12, 0.02, sel.size.depth / 2]]}
+            color={GREEN} lineWidth={1.4}
+          />
+          <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[sel.size.width / 2 + 0.12, 0.02, 0]} style={{ pointerEvents: 'none' }}>
+            <span style={{ background: GREEN, color: '#fff', fontSize: 10.5, fontWeight: 700, padding: '1px 5px', borderRadius: 5, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
+              {Math.round(sel.size.depth * 100)} سم
+            </span>
+          </Html>
+          <Line
+            points={[[-sel.size.width / 2, 0, sel.size.depth / 2], [-sel.size.width / 2, sel.size.height, sel.size.depth / 2]]}
+            color={AMBER} lineWidth={1.4}
+          />
+          <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[-sel.size.width / 2, sel.size.height / 2, sel.size.depth / 2]} style={{ pointerEvents: 'none' }}>
+            <span style={{ background: AMBER, color: '#1A222D', fontSize: 10.5, fontWeight: 800, padding: '1px 5px', borderRadius: 5, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
+              {Math.round(sel.size.height * 100)} سم
+            </span>
+          </Html>
+
+          {/* drawer / door clearance the piece needs in front of it */}
+          {CATALOG_BY_ID[sel.catalogId]?.drawers && (
+            <group position={[0, 0, -(sel.size.depth / 2 + rules.drawer / 2)]}>
+              <mesh position={[0, 0.006, 0]} rotation-x={-Math.PI / 2}>
+                <planeGeometry args={[sel.size.width, rules.drawer]} />
+                <meshBasicMaterial color={AMBER} transparent opacity={0.22} depthWrite={false} />
+              </mesh>
+            </group>
+          )}
+        </group>
+      )}
+    </group>
+  )
+}
+
 export function Scene() {
   const project = useEditor((s) => s.project)
   const ortho = useEditor((s) => s.ortho)
@@ -184,6 +292,7 @@ export function Scene() {
           hideCeiling={view === 'top'}
         />
         <FurnitureLayer />
+        <MeasureLayer />
         {!engineering && !night && (
           <ContactShadows position={[0, 0.012, 0]} opacity={0.32} scale={Math.max(project.room.width, project.room.depth) * 2.2} blur={2.4} far={3.5} resolution={512} />
         )}

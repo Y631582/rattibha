@@ -1,4 +1,5 @@
 import { Copy, Eye, EyeOff, Lock, Trash2, Unlock } from 'lucide-react'
+import { analyze } from '../lib/analysis'
 import { CATALOG_BY_ID } from '../lib/catalog'
 import type { MaterialKind } from '../lib/types'
 import { useEditor } from '../store/editor'
@@ -41,6 +42,7 @@ export function PropertiesPanel() {
   }
 
   const cat = CATALOG_BY_ID[item.catalogId]
+  const gap = analyze(project).wallGaps[item.id] ?? 0
   const setSize = (patch: Partial<typeof item.size>) => { beginChange(); update(item.id, { size: { ...item.size, ...patch } }) }
   const setPos = (patch: Partial<typeof item.position>) => { beginChange(); update(item.id, { position: { ...item.position, ...patch } }) }
 
@@ -74,7 +76,17 @@ export function PropertiesPanel() {
         </div>
       </div>
 
-      <p className="text-[11.5px] text-ink-400">{cat ? `${cat.name} · ${cat.size.width}×${cat.size.depth} م (أساسي)` : item.catalogId}</p>
+      <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-ink-400">
+        <span>{cat ? `${cat.name} · ${cat.size.width}×${cat.size.depth} م (أساسي)` : item.catalogId}</span>
+        <span className="rounded-full bg-ink-100 px-2 py-0.5 font-semibold text-ink-500 dark:bg-ink-700 dark:text-ink-200">
+          أقرب حيطة: {Math.round(gap * 100)} سم
+        </span>
+        {cat?.drawers && (
+          <span className="rounded-full bg-brass-50 px-2 py-0.5 font-semibold text-brass-700 dark:bg-brass-900/30 dark:text-brass-200">
+            محتاج مساحة أدراج قدامه
+          </span>
+        )}
+      </div>
 
       <div>
         <p className="mb-1.5 text-[12px] font-bold text-ink-600 dark:text-ink-200">المقاس (سم)</p>

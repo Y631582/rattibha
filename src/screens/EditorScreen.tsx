@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import {
   ArrowLeftRight, Box, ChevronRight, DoorOpen, Grid3x3, Layers, Maximize2, MousePointer2,
-  Camera, Download, History, Moon, Move, Redo2, RotateCw, Ruler, Sun, Undo2, X,
+  Camera, Download, History, Moon, Move, Redo2, RotateCw, Ruler, Sparkles, Sun, Undo2, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -20,6 +20,7 @@ import { ExportModal } from '../editor/ExportModal'
 import { VersionsModal } from '../editor/VersionsModal'
 import { FpsBadge } from '../components/FpsBadge'
 import { AnalysisPanel } from '../editor/AnalysisPanel'
+import { AssistantPanel } from '../editor/AssistantPanel'
 import { PropertiesPanel } from '../editor/PropertiesPanel'
 import { Scene } from '../editor/Scene'
 import { WallsPanel } from '../editor/WallsPanel'
@@ -243,7 +244,7 @@ export function EditorScreen() {
   const analysis = useMemo(() => (project ? analyze(project) : null), [project])
   const floorArea = useMemo(() => (project ? polygonArea(roomPolygon(project.room)) : 0), [project])
 
-  const openPanel = useCallback((p: 'add' | 'walls' | 'analysis') => {
+  const openPanel = useCallback((p: 'add' | 'walls' | 'analysis' | 'assistant') => {
     // set the panel outright: setPanel toggles, which would close it on mobile
     useEditor.setState({ panel: p })
     setPanelOpen(true)
@@ -274,7 +275,7 @@ export function EditorScreen() {
     { id: 'scale' as const, icon: Maximize2, label: t('editor.scale') },
   ]
 
-  const panelContent = panel === 'add' ? <AddPanel /> : panel === 'walls' ? <WallsPanel /> : <AnalysisPanel />
+  const panelContent = panel === 'add' ? <AddPanel /> : panel === 'walls' ? <WallsPanel /> : panel === 'assistant' ? <AssistantPanel /> : <AnalysisPanel />
   const showProps = panel === 'add' && selectedId
 
   return (
@@ -382,6 +383,7 @@ export function EditorScreen() {
           <IconButton label={t('editor.add')} active={panel === 'add' && panelOpen} onClick={() => openPanel('add')}><Layers size={18} /></IconButton>
           <IconButton label={t('editor.walls')} active={panel === 'walls' && panelOpen} onClick={() => openPanel('walls')}><DoorOpen size={18} /></IconButton>
           <IconButton label={t('editor.analysis')} active={panel === 'analysis' && panelOpen} onClick={() => openPanel('analysis')}><Ruler size={18} /></IconButton>
+          <IconButton label="المساعد" active={panel === 'assistant' && panelOpen} onClick={() => openPanel('assistant')}><Sparkles size={18} /></IconButton>
           {photos.length > 0 && (
             <IconButton label="صور الأوضة" active={showPhotos} onClick={() => setShowPhotos(true)}><Camera size={18} /></IconButton>
           )}

@@ -5,7 +5,7 @@ import type { DesignState, FurnitureInstance, MaterialKind, Project, RoomSpec, S
 import type { WalkPath } from '../lib/walk'
 
 export type Tool = 'select' | 'translate' | 'rotate' | 'scale'
-export type PanelKind = 'add' | 'walls' | 'analysis' | 'none'
+export type PanelKind = 'add' | 'walls' | 'analysis' | 'assistant' | 'none'
 export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
 export type ViewName = 'iso' | 'top' | 'front' | 'side'
 

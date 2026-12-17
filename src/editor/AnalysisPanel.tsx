@@ -150,7 +150,17 @@ export function AnalysisPanel() {
 
       {/* can you walk between two pieces, and how wide is the tightest spot */}
       <div className="rounded-xl border border-ink-200 p-3 dark:border-ink-700">
-        <p className="text-[12px] font-bold text-ink-600 dark:text-ink-200">طريق الحركة</p>
+        <div className="flex items-center justify-between">
+          <p className="text-[12px] font-bold text-ink-600 dark:text-ink-200">طريق الحركة</p>
+          {(walkFrom || walkTo) && (
+            <button
+              onClick={() => { setWalkFrom(null); setWalkTo(null) }}
+              className="text-[10.5px] font-bold text-brand-700 dark:text-brand-300"
+            >
+              امسح
+            </button>
+          )}
+        </div>
         <p className="mt-0.5 text-[10.5px] text-ink-400">اختار قطعتين وشوف أضيق مسافة في الطريق بينهم.</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <Field label="من">
@@ -194,6 +204,7 @@ export function AnalysisPanel() {
               <p className={`mt-1 text-[10.5px] font-semibold ${ok ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>
                 {ok ? 'الطريق مريح، أوسع من القاعدة.' : 'الطريق أضيق من قاعدة المرور — وسّعها أو حرّك حاجة.'}
               </p>
+              <p className="mt-0.5 text-[10px] text-ink-400">الخط مرسوم على أرض الأوضة، والرقم عند أضيق نقطة.</p>
             </div>
           )
         })()}

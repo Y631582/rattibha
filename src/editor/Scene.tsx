@@ -355,9 +355,9 @@ function WalkLayer() {
 
   return (
     <group>
-      <Line points={path.points.map((p) => [p.x, 0.035, p.z] as [number, number, number])} color={color} lineWidth={3.2} />
+      <Line points={path.points.map((p) => [p.x, 0.06, p.z] as [number, number, number])} color={color} lineWidth={4} />
       {[path.points[0], path.points[path.points.length - 1]].map((p, i) => (
-        <mesh key={i} position={[p.x, 0.04, p.z]}>
+        <mesh key={i} position={[p.x, 0.065, p.z]}>
           <sphereGeometry args={[0.07, 14, 14]} />
           <meshBasicMaterial color={color} />
         </mesh>

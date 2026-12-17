@@ -146,7 +146,7 @@ export function walkingPath(project: Project, fromId: string, toId: string): Wal
     from: fromId, to: toId, points: [], width: 0,
     tightest: { x: from.position.x, z: from.position.z }, length: 0, reachable: false,
   })
-  if (start < 0 || goal < 0) return nothing()
+  if (start < 0 || goal < 0 || start === goal) return nothing()
 
   const NB = [-1, 1, -cols, cols, -cols - 1, -cols + 1, cols - 1, cols + 1]
 
@@ -222,6 +222,9 @@ export function walkingPath(project: Project, fromId: string, toId: string): Wal
   if (!isFinite(best)) tightest = pts[Math.floor(pts.length / 2)]
   // the binary search already found the widest corridor that gets across
   const width = lo
+
+  // the two pieces are on top of each other: there is no walk to measure
+  if (total < 0.15) return nothing()
 
   // keep the polyline light: every third point plus the ends
   const thin: Pt[] = []

@@ -6,14 +6,18 @@ import { useSession } from '../lib/session'
 import { useTheme } from './theme'
 import { IconButton } from './ui'
 
+export const LOGO_SRC = `${import.meta.env.BASE_URL}icon-192.png`
+
 export function BrandMark({ size = 34 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-      <rect x="1" y="1" width="38" height="38" rx="11" fill="#0F5A49" />
-      <path d="M10 13.5h9.5a5.5 5.5 0 0 1 0 11H10z" fill="none" stroke="#F3EFE6" strokeWidth="2.4" strokeLinejoin="round" />
-      <path d="M14.5 24.5V29" stroke="#D5A646" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M25 29h5" stroke="#D5A646" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
+    <img
+      src={LOGO_SRC}
+      width={size}
+      height={size}
+      alt="رتّبها"
+      className="shrink-0 rounded-[26%] object-cover shadow-sm"
+      style={{ width: size, height: size }}
+    />
   )
 }
 

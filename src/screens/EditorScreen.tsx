@@ -317,7 +317,7 @@ export function EditorScreen() {
           'absolute z-10 flex flex-col overflow-hidden bg-white shadow-lift transition-transform dark:bg-ink-800',
           'inset-x-0 bottom-[124px] max-h-[46%] rounded-t-2xl',
           'lg:inset-y-3 lg:bottom-3 lg:start-auto lg:end-3 lg:w-[330px] lg:max-h-none lg:rounded-2xl',
-          panelOpen ? 'translate-y-0' : 'translate-y-full lg:hidden',
+          panelOpen ? 'translate-y-0' : 'pointer-events-none translate-y-full lg:hidden',
         )}>
           <div className="flex shrink-0 items-center justify-between border-b border-ink-100 px-3 py-2 dark:border-ink-700">
             <div className="flex items-center gap-2">

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { CATALOG_BY_ID } from '../lib/catalog'
 import { uid } from '../lib/geometry'
 import type { DesignState, FurnitureInstance, MaterialKind, Project, RoomSpec, SurfaceStyle } from '../lib/types'
+import type { WalkPath } from '../lib/walk'
 
 export type Tool = 'select' | 'translate' | 'rotate' | 'scale'
 export type PanelKind = 'add' | 'walls' | 'analysis' | 'none'
@@ -21,6 +22,13 @@ export interface EditorStore {
   measure: boolean
   measureA: { x: number; z: number } | null
   measureB: { x: number; z: number } | null
+  /** the two pieces the walk check runs between */
+  walkFrom: string | null
+  walkTo: string | null
+  walkPath: WalkPath | null
+  setWalkFrom: (id: string | null) => void
+  setWalkTo: (id: string | null) => void
+  setWalkPath: (p: WalkPath | null) => void
   addMeasurePoint: (p: { x: number; z: number }) => void
   history: DesignState[]
   future: DesignState[]
@@ -67,6 +75,9 @@ export const useEditor = create<EditorStore>((set, get) => ({
   measure: false,
   measureA: null,
   measureB: null,
+  walkFrom: null,
+  walkTo: null,
+  walkPath: null,
   history: [],
   future: [],
   saveState: 'idle',
@@ -75,6 +86,7 @@ export const useEditor = create<EditorStore>((set, get) => ({
   load: (p) => set({
     project: p, selectedId: null, selectedWall: null, history: [], future: [],
     saveState: 'saved', lastSavedAt: p.updatedAt, compare: false, tool: 'translate', panel: 'add',
+    walkFrom: null, walkTo: null, walkPath: null,
   }),
   close: () => set({ project: null, selectedId: null, history: [], future: [] }),
   select: (id) => set({ selectedId: id, selectedWall: null }),
@@ -87,6 +99,9 @@ export const useEditor = create<EditorStore>((set, get) => ({
   setCompare: (compare) => set({ compare }),
   setMeasure: (measure) => set({ measure, measureA: null, measureB: null }),
   addMeasurePoint: (p) => set((s) => (!s.measureA || s.measureB ? { measureA: p, measureB: null } : { measureB: p })),
+  setWalkFrom: (id) => set({ walkFrom: id, walkPath: null }),
+  setWalkTo: (id) => set({ walkTo: id, walkPath: null }),
+  setWalkPath: (p) => set({ walkPath: p }),
 
   beginChange: () => {
     const { project, history } = get()

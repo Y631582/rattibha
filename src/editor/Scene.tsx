@@ -344,6 +344,33 @@ function MeasureTool() {
   )
 }
 
+/** The walk check, drawn on the floor: the route and the tightest spot on it. */
+function WalkLayer() {
+  const path = useEditor((s) => s.walkPath)
+  const project = useEditor((s) => s.project)
+  if (!path || !project || !path.reachable || path.points.length < 2) return null
+  const rules = { walkway: 0.6, ...(project.design.rules ?? {}) }
+  const ok = path.width >= rules.walkway
+  const color = ok ? '#0F5A49' : '#B4691F'
+
+  return (
+    <group>
+      <Line points={path.points.map((p) => [p.x, 0.035, p.z] as [number, number, number])} color={color} lineWidth={3.2} />
+      {[path.points[0], path.points[path.points.length - 1]].map((p, i) => (
+        <mesh key={i} position={[p.x, 0.04, p.z]}>
+          <sphereGeometry args={[0.07, 14, 14]} />
+          <meshBasicMaterial color={color} />
+        </mesh>
+      ))}
+      <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[path.tightest.x, 0.2, path.tightest.z]} style={{ pointerEvents: 'none' }}>
+        <span style={{ background: color, color: '#fff', fontSize: 11, fontWeight: 800, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
+          <Unit value={String(Math.round(path.width * 100))} unit="سم" />
+        </span>
+      </Html>
+    </group>
+  )
+}
+
 export function Scene() {
   const project = useEditor((s) => s.project)
   const ortho = useEditor((s) => s.ortho)
@@ -385,6 +412,7 @@ export function Scene() {
         <MeasureLayer />
         <ClearanceZones />
         <MeasureTool />
+        <WalkLayer />
         {!engineering && !night && (
           <ContactShadows position={[0, 0.012, 0]} opacity={0.32} scale={Math.max(project.room.width, project.room.depth) * 2.2} blur={2.4} far={3.5} resolution={512} />
         )}

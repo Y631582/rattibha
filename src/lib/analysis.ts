@@ -18,7 +18,26 @@ export interface Finding {
   detail?: string
 }
 
+/** One row of the per-wall clearance table. */
+export interface WallReadout {
+  wallIndex: number
+  length: number
+  doors: number
+  windows: number
+  /** pieces standing on this wall's frontage (within 35 cm of it) */
+  pieces: string[]
+  /** wall length covered by those pieces, in meters */
+  occupied: number
+  /** wall length left free, in meters */
+  free: number
+  /** gap from the closest piece to this wall, in meters (Infinity when the wall is empty) */
+  nearest: number
+  /** a door on this wall has its opening blocked by a piece */
+  doorBlocked: boolean
+}
+
 export interface Analysis {
+  walls: WallReadout[]
   floorArea: number
   volume: number
   wallArea: number
@@ -145,6 +164,60 @@ export function analyze(project: Project, design?: DesignState): Analysis {
     }
   }
 
+  // wall by wall: what stands on it, how much of it is used, how much is free
+  const wallReadout: WallReadout[] = walls.map((w) => {
+    const pieces: string[] = []
+    const spans: [number, number][] = []
+    let nearest = Infinity
+    for (const f of items) {
+      const corners = obbCorners(obbOf(f))
+      let dmin = Infinity
+      for (const p of corners) dmin = Math.min(dmin, pointSegmentDistance(p, w.a, w.b))
+      nearest = Math.min(nearest, dmin)
+      if (dmin > 0.35) continue
+      pieces.push(f.id)
+      let t0 = Infinity
+      let t1 = -Infinity
+      for (const p of corners) {
+        const t = (p.x - w.a.x) * w.dir.x + (p.z - w.a.z) * w.dir.z
+        t0 = Math.min(t0, t)
+        t1 = Math.max(t1, t)
+      }
+      const from = Math.max(0, t0)
+      const to = Math.min(w.length, t1)
+      if (to > from) spans.push([from, to])
+    }
+    spans.sort((x, y) => x[0] - y[0])
+    let occupied = 0
+    let end = -1
+    for (const [a, b] of spans) {
+      if (end < 0) {
+        occupied += b - a
+        end = b
+      } else if (a <= end) {
+        if (b > end) {
+          occupied += b - end
+          end = b
+        }
+      } else {
+        occupied += b - a
+        end = b
+      }
+    }
+    const here = project.room.openings.filter((o) => o.wallIndex === w.index)
+    return {
+      wallIndex: w.index,
+      length: w.length,
+      doors: here.filter((o) => o.type === 'door').length,
+      windows: here.filter((o) => o.type === 'window').length,
+      pieces,
+      occupied,
+      free: Math.max(0, w.length - occupied),
+      nearest,
+      doorBlocked: doorBlocks.some((b) => here.some((o) => o.id === b.door)),
+    }
+  })
+
   let minGap = Infinity
   for (let i = 0; i < items.length; i++) {
     for (let j = i + 1; j < items.length; j++) {
@@ -212,6 +285,7 @@ export function analyze(project: Project, design?: DesignState): Analysis {
   }
 
   return {
+    walls: wallReadout,
     floorArea, volume: floorArea * H, wallArea, footprint, freeArea, utilization,
     collisions, outside, doorBlocks, drawerBlocks, drawerWalls, wallGaps,
     minGap: minGap === Infinity ? 0 : minGap,

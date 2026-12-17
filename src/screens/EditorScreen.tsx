@@ -315,7 +315,7 @@ export function EditorScreen() {
         {/* panel */}
         <div className={clsx(
           'absolute z-10 flex flex-col overflow-hidden bg-white shadow-lift transition-transform dark:bg-ink-800',
-          'inset-x-0 bottom-[62px] max-h-[52%] rounded-t-2xl',
+          'inset-x-0 bottom-[124px] max-h-[46%] rounded-t-2xl',
           'lg:inset-y-3 lg:bottom-3 lg:start-auto lg:end-3 lg:w-[330px] lg:max-h-none lg:rounded-2xl',
           panelOpen ? 'translate-y-0' : 'translate-y-full lg:hidden',
         )}>

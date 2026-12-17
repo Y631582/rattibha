@@ -26,7 +26,7 @@ jobs:
         run: npm ci
 
       - name: Build the web app
-        run: npm run build
+        run: BUILD_TARGET=app npm run build
 
       - name: Add Capacitor
         run: |

@@ -194,6 +194,7 @@ export function lengthWarnings(shape: 'rect' | 'lshape', lengths: number[]): str
     if (v < 1) out.push(`الحيطة ${i + 1} أقل من متر — ده مش طول أوضة عادةً.`)
     else if (v > 15) out.push(`الحيطة ${i + 1} أطول من ١٥ متر — راجع القياس.`)
     else if (median > 0 && v < median * 0.45) out.push(`الحيطة ${i + 1} أقصر بكتير من باقي الحيوط — متأكد إنك قستها صح؟`)
+    else if (median > 0 && v > median * 2.2) out.push(`الحيطة ${i + 1} أطول بكتير من باقي الحيوط — متأكد إنك قستها صح؟`)
   })
 
   const { room } = roomFromWalls(shape, lengths)

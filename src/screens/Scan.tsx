@@ -7,7 +7,7 @@ import { fmtArea, roomPolygon, wallsOf } from '../lib/geometry'
 import { t } from '../lib/i18n'
 import { newProject } from '../lib/project'
 import type { Opening } from '../lib/types'
-import { analysePhoto, readPhoto, REQUIRED_VIEWS, roomFromWalls, SCAN_VIEWS, shrinkPhoto, type PhotoCheck } from '../lib/scan'
+import { analysePhoto, readPhoto, roomFromWalls, scanViews, shrinkPhoto, type PhotoCheck, type ScanView } from '../lib/scan'
 import { useSession } from '../lib/session'
 import { uid } from '../lib/geometry'
 
@@ -18,17 +18,27 @@ export function Scan() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [shots, setShots] = useState<Record<string, Shot>>({})
-  const [lengths, setLengths] = useState<[number, number, number, number]>([4, 4.5, 4, 4.5])
-  const [door, setDoor] = useState({ wall: 0, width: 0.9, height: 2.1 })
-  const [win, setWin] = useState({ wall: 2, width: 1.2, height: 1.3, sill: 0.9 })
+  const [shape, setShape] = useState<'rect' | 'lshape'>('rect')
+  const [lengths, setLengths] = useState<number[]>([4, 4.5, 4, 4.5, 2.6, 3])
+  const [door, setDoor] = useState({ wall: 0, width: 0.9, height: 2.1, offset: -1 })
+  const [win, setWin] = useState({ wall: 2, width: 1.2, height: 1.3, sill: 0.9, offset: -1 })
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const inputs = useRef<Record<string, HTMLInputElement | null>>({})
 
-  const done = REQUIRED_VIEWS.filter((v) => shots[v.id]).length
-  const wallsDone = REQUIRED_VIEWS.every((v) => shots[v.id])
-  const built = useMemo(() => roomFromWalls({ lengths }), [lengths])
-  const total = REQUIRED_VIEWS.length
+  const wallCount = shape === 'lshape' ? 6 : 4
+  const views: ScanView[] = useMemo(() => scanViews(wallCount), [wallCount])
+  const required = views.filter((v) => !v.optional)
+  const done = required.filter((v) => shots[v.id]).length
+  const wallsDone = required.every((v) => shots[v.id])
+  const activeLengths = lengths.slice(0, wallCount)
+  const built = useMemo(() => roomFromWalls(shape, activeLengths), [shape, activeLengths.join(',')])
+  const total = required.length
+  const wallLens = wallsOf(roomPolygon(built.room)).map((w) => w.length)
+  const clampOffset = (offset: number, width: number, wallIndex: number) => {
+    const max = Math.max(0, (wallLens[wallIndex] ?? 4) - width)
+    return Math.min(Math.max(0, offset < 0 ? max / 2 : offset), max)
+  }
 
   const pick = async (viewId: string, file: File | undefined) => {
     if (!file) return
@@ -56,7 +66,7 @@ export function Scan() {
         const wall = walls[door.wall]
         if (wall) room.openings.push({
           id: uid('opn'), wallIndex: door.wall, type: 'door',
-          offset: Math.max(0, (wall.length - door.width) / 2),
+          offset: clampOffset(door.offset, door.width, door.wall),
           width: door.width, height: door.height, sill: 0,
         })
       }
@@ -64,7 +74,7 @@ export function Scan() {
         const wall = walls[win.wall]
         if (wall) room.openings.push({
           id: uid('opn'), wallIndex: win.wall, type: 'window',
-          offset: Math.max(0, (wall.length - win.width) / 2),
+          offset: clampOffset(win.offset, win.width, win.wall),
           width: win.width, height: win.height, sill: win.sill,
         })
       }
@@ -98,7 +108,23 @@ export function Scan() {
         هنمشي على الأوضة حيطة حيطة، وتصوّر كل واحدة. الصور بتتحفظ مع المشروع، والأبعاد اللي بتكتبها بنفسك هي اللي بتبني الأوضة — الكاميرا لوحدها مش بتقيس بالمليمتر، فمش بنبيعك وهم.
       </p>
 
-      <div className="mt-4 flex items-center gap-3">
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        {([
+          { id: 'rect' as const, title: 'أوضة مستطيلة', sub: '٤ حيوط' },
+          { id: 'lshape' as const, title: 'أوضة على شكل L', sub: '٦ حيوط' },
+        ]).map((o) => (
+          <button
+            key={o.id}
+            onClick={() => setShape(o.id)}
+            className={`rounded-xl border p-2.5 text-start transition ${shape === o.id ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-900/30' : 'border-ink-200 hover:border-ink-300 dark:border-ink-700'}`}
+          >
+            <span className="block text-[12.5px] font-bold text-ink-800 dark:text-ink-100">{o.title}</span>
+            <span className="block text-[11px] text-ink-400">{o.sub}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3 flex items-center gap-3">
         <div className="h-2 flex-1 overflow-hidden rounded-full bg-ink-100 dark:bg-ink-700">
           <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${(done / total) * 100}%` }} />
         </div>
@@ -106,7 +132,7 @@ export function Scan() {
       </div>
 
       <div className="mt-4 space-y-2">
-        {SCAN_VIEWS.map((v) => {
+        {views.map((v) => {
           const shot = shots[v.id]
           return (
             <div key={v.id} className="surface rounded-xl p-3">
@@ -168,16 +194,16 @@ export function Scan() {
           اكتب طول كل حيطة بالمتر زي ما قستها. لو الحيطة المقابلة مختلفة، بنقفل الأوضة على المتوسط ونقولك.
         </p>
         <div className="mt-2 grid grid-cols-2 gap-2">
-          {['الحيطة 1', 'الحيطة 2', 'الحيطة 3', 'الحيطة 4'].map((label, i) => (
-            <Field key={label} label={label}>
+          {activeLengths.map((_, i) => (
+            <Field key={i} label={`الحيطة ${i + 1}`}>
               <NumberInput
-                value={lengths[i]}
+                value={activeLengths[i]}
                 step={0.05}
                 min={1}
                 max={20}
                 suffix="م"
                 onChange={(v) => setLengths((prev) => {
-                  const next = [...prev] as [number, number, number, number]
+                  const next = [...prev]
                   next[i] = Math.max(1, Math.min(20, v))
                   return next
                 })}
@@ -191,13 +217,32 @@ export function Scan() {
             <div className="mt-1 grid grid-cols-3 gap-2">
               <Field label="الحيطة">
                 <Select value={String(door.wall)} onChange={(v) => setDoor({ ...door, wall: Number(v) })}>
-                  {['الحيطة 1', 'الحيطة 2', 'الحيطة 3', 'الحيطة 4'].map((l, i) => (
-                    <option key={l} value={String(i)}>{l}</option>
+                  {activeLengths.map((_, i) => (
+                    <option key={i} value={String(i)}>{`الحيطة ${i + 1}`}</option>
                   ))}
                 </Select>
               </Field>
               <Field label="العرض"><NumberInput value={Math.round(door.width * 100)} step={5} min={60} max={200} suffix="سم" onChange={(v) => setDoor({ ...door, width: v / 100 })} /></Field>
               <Field label="الارتفاع"><NumberInput value={Math.round(door.height * 100)} step={5} min={180} max={260} suffix="سم" onChange={(v) => setDoor({ ...door, height: v / 100 })} /></Field>
+            </div>
+            <div className="mt-2">
+              <Field label={`بعده عن أول الحيطة (الحيطة ${wallLens[door.wall]?.toFixed(2) ?? '—'} م)`}>
+                <input
+                  type="range" min={0}
+                  max={Math.round(Math.max(0, (wallLens[door.wall] ?? 4) - door.width) * 100)}
+                  step={5}
+                  value={Math.round(clampOffset(door.offset, door.width, door.wall) * 100)}
+                  onChange={(e) => setDoor({ ...door, offset: Number(e.target.value) / 100 })}
+                  className="mb-1 w-full accent-brand-600"
+                  data-scan-slider="door"
+                />
+                <NumberInput
+                  value={Math.round(clampOffset(door.offset, door.width, door.wall) * 100)}
+                  step={5} min={0} max={Math.round(Math.max(0, (wallLens[door.wall] ?? 4) - door.width) * 100)}
+                  suffix="سم"
+                  onChange={(v) => setDoor({ ...door, offset: v / 100 })}
+                />
+              </Field>
             </div>
           </div>
         )}
@@ -207,13 +252,35 @@ export function Scan() {
             <div className="mt-1 grid grid-cols-3 gap-2">
               <Field label="الحيطة">
                 <Select value={String(win.wall)} onChange={(v) => setWin({ ...win, wall: Number(v) })}>
-                  {['الحيطة 1', 'الحيطة 2', 'الحيطة 3', 'الحيطة 4'].map((l, i) => (
-                    <option key={l} value={String(i)}>{l}</option>
+                  {activeLengths.map((_, i) => (
+                    <option key={i} value={String(i)}>{`الحيطة ${i + 1}`}</option>
                   ))}
                 </Select>
               </Field>
               <Field label="العرض"><NumberInput value={Math.round(win.width * 100)} step={5} min={40} max={300} suffix="سم" onChange={(v) => setWin({ ...win, width: v / 100 })} /></Field>
               <Field label="الارتفاع"><NumberInput value={Math.round(win.height * 100)} step={5} min={40} max={220} suffix="سم" onChange={(v) => setWin({ ...win, height: v / 100 })} /></Field>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <Field label={`بعده عن أول الحيطة (${wallLens[win.wall]?.toFixed(2) ?? '—'} م)`}>
+                <input
+                  type="range" min={0}
+                  max={Math.round(Math.max(0, (wallLens[win.wall] ?? 4) - win.width) * 100)}
+                  step={5}
+                  value={Math.round(clampOffset(win.offset, win.width, win.wall) * 100)}
+                  onChange={(e) => setWin({ ...win, offset: Number(e.target.value) / 100 })}
+                  className="mb-1 w-full accent-brand-600"
+                  data-scan-slider="window"
+                />
+                <NumberInput
+                  value={Math.round(clampOffset(win.offset, win.width, win.wall) * 100)}
+                  step={5} min={0} max={Math.round(Math.max(0, (wallLens[win.wall] ?? 4) - win.width) * 100)}
+                  suffix="سم"
+                  onChange={(v) => setWin({ ...win, offset: v / 100 })}
+                />
+              </Field>
+              <Field label="ارتفاعه عن الأرض">
+                <NumberInput value={Math.round(win.sill * 100)} step={5} min={0} max={160} suffix="سم" onChange={(v) => setWin({ ...win, sill: v / 100 })} />
+              </Field>
             </div>
           </div>
         )}

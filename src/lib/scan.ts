@@ -18,18 +18,32 @@ export interface PhotoCheck {
   warnings: string[]
 }
 
+const WALL_NAMES = ['الحيطة الأولى', 'الحيطة التانية', 'الحيطة التالتة', 'الحيطة الرابعة', 'الحيطة الخامسة', 'الحيطة السادسة']
+
 export const SCAN_VIEWS: ScanView[] = [
-  { id: 'wall-1', label: 'الحيطة الأولى', hint: 'قف في نص الأوضة، وصوّر الحيطة كلها من الأرض للسقف.' },
-  { id: 'wall-2', label: 'الحيطة التانية', hint: 'لفّ على يمينك وصوّر الحيطة اللي بعدها.' },
-  { id: 'wall-3', label: 'الحيطة التالتة', hint: 'كمّل لف وصوّر الحيطة المقابلة.' },
-  { id: 'wall-4', label: 'الحيطة الرابعة', hint: 'آخر حيطة، وبكده تبقى لفّيت على الأوضة كلها.' },
+  ...WALL_NAMES.map((label, i) => ({
+    id: `wall-${i + 1}`,
+    label,
+    hint: i === 0
+      ? 'قف في نص الأوضة، وصوّر الحيطة كلها من الأرض للسقف.'
+      : i === WALL_NAMES.length - 1
+        ? 'آخر حيطة، وبكده تبقى لفّيت على الأوضة كلها.'
+        : 'لفّ على يمينك وصوّر الحيطة اللي بعدها.',
+  })),
   { id: 'door', label: 'الباب', hint: 'صوّر الباب من بعيد شوية عشان يبان عرضه.' },
   { id: 'window', label: 'الشباك', hint: 'صوّر الشباك من قدامه على طول.', optional: true },
   { id: 'floor', label: 'الأرضية', hint: 'صوّر الأرض من فوق شوية عشان الخامة تبان.', optional: true },
   { id: 'ceiling', label: 'السقف', hint: 'صوّر السقف من نص الأوضة.', optional: true },
 ]
 
-export const REQUIRED_VIEWS = SCAN_VIEWS.filter((v) => !v.optional)
+/** The views the walk asks for: one per wall, then the rest. */
+export function scanViews(wallCount: number): ScanView[] {
+  return SCAN_VIEWS.filter((v) => {
+    const m = /^wall-(\d+)$/.exec(v.id)
+    if (!m) return true
+    return Number(m[1]) <= wallCount
+  })
+}
 
 /** Shrink the picture, then measure how dark and how sharp it came out. */
 export function analysePhoto(img: HTMLImageElement): PhotoCheck {
@@ -110,14 +124,9 @@ export function readPhoto(file: File): Promise<{ dataUrl: string; img: HTMLImage
   })
 }
 
-export interface WallLengths {
-  /** the four walls in the order the scan walks around them */
-  lengths: [number, number, number, number]
-}
-
 export interface RoomFromWalls {
   room: RoomSpec
-  /** true when opposite walls disagree, so the room was closed on the average */
+  /** true when the typed walls do not close the room, so it was closed on the average */
   averaged: boolean
   mismatch: number
 }
@@ -127,8 +136,33 @@ export interface RoomFromWalls {
  * only closes if opposite walls are equal, so when they are not the room is
  * built on the average of each pair and the difference is reported back.
  */
-export function roomFromWalls({ lengths }: WallLengths, height = 2.8, wallThickness = 0.12): RoomFromWalls {
-  const [a, b, c, d] = lengths
+export function roomFromWalls(
+  shape: 'rect' | 'lshape',
+  lengths: number[],
+  height = 2.8,
+  wallThickness = 0.12,
+): RoomFromWalls {
+  if (shape === 'lshape' && lengths.length >= 6) {
+    const [l1, l2, l3, l4, l5, l6] = lengths
+    // an L closes when L1 = L3 + L5 and L6 = L2 + L4; average the two readings
+    const width = Math.max(1, (l1 + l3 + l5) / 2)
+    const depth = Math.max(1, (l6 + l2 + l4) / 2)
+    const notchW = Math.min(Math.max(0.3, l3), width - 0.3)
+    const notchD = Math.min(Math.max(0.3, l4), depth - 0.3)
+    const mismatch = Math.max(Math.abs(l1 - (l3 + l5)), Math.abs(l6 - (l2 + l4)))
+    const room: RoomSpec = {
+      shape: 'lshape',
+      width: +width.toFixed(2),
+      depth: +depth.toFixed(2),
+      height,
+      notch: { width: +notchW.toFixed(2), depth: +notchD.toFixed(2) },
+      polygon: [],
+      wallThickness,
+      openings: [],
+    }
+    return { room, averaged: mismatch > 0.05, mismatch }
+  }
+  const [a = 4, b = 4.5, c = 4, d = 4.5] = lengths
   const width = (a + c) / 2
   const depth = (b + d) / 2
   const mismatch = Math.max(Math.abs(a - c), Math.abs(b - d))

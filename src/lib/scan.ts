@@ -43,35 +43,21 @@ export function scanViews(wallCount: number): ScanView[] {
   })
 }
 
-/** Shrink the picture, then measure how dark and how sharp it came out. */
-export function analysePhoto(img: HTMLImageElement): PhotoCheck {
-  const max = 480
-  const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
-  const w = Math.max(1, Math.round(img.naturalWidth * scale))
-  const h = Math.max(1, Math.round(img.naturalHeight * scale))
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
+/** Measure how dark and how sharp a drawn canvas came out. */
+export function analyseCanvas(canvas: HTMLCanvasElement, naturalWidth: number, naturalHeight: number): PhotoCheck {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) {
-    return { width: img.naturalWidth, height: img.naturalHeight, brightness: 0, sharpness: 0, warnings: [] }
-  }
-  ctx.drawImage(img, 0, 0, w, h)
+  if (!ctx) return { width: naturalWidth, height: naturalHeight, brightness: 0, sharpness: 0, warnings: [] }
+  const w = canvas.width
+  const h = canvas.height
   const data = ctx.getImageData(0, 0, w, h).data
-
   const gray = new Float32Array(w * h)
   let sum = 0
   for (let i = 0; i < w * h; i++) {
-    const r = data[i * 4]
-    const g = data[i * 4 + 1]
-    const b = data[i * 4 + 2]
-    const v = 0.299 * r + 0.587 * g + 0.114 * b
+    const v = 0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]
     gray[i] = v
     sum += v
   }
   const brightness = sum / (w * h)
-
-  // variance of the Laplacian: a sharp picture has strong edges
   let lapSum = 0
   let lapSq = 0
   let n = 0
@@ -86,14 +72,89 @@ export function analysePhoto(img: HTMLImageElement): PhotoCheck {
   }
   const mean = n ? lapSum / n : 0
   const sharpness = n ? lapSq / n - mean * mean : 0
-
   const warnings: string[] = []
   if (brightness < 45) warnings.push('الصورة معتمة — ولّع النور أو افتح الستارة وصوّر تاني.')
   if (brightness > 218) warnings.push('الصورة فاتحة أوي — في ضوء قوي داخل في الكاميرا.')
   if (sharpness < 60) warnings.push('الصورة مهزوزة — ثبّت الموبايل واستند على حاجة.')
-  if (Math.max(img.naturalWidth, img.naturalHeight) < 640) warnings.push('دقة الصورة قليلة — صوّر بجودة أعلى لو تقدر.')
+  if (Math.max(naturalWidth, naturalHeight) < 640) warnings.push('دقة الصورة قليلة — صوّر بجودة أعلى لو تقدر.')
+  return { width: naturalWidth, height: naturalHeight, brightness, sharpness, warnings }
+}
 
-  return { width: img.naturalWidth, height: img.naturalHeight, brightness, sharpness, warnings }
+/** Shrink the picture, then measure how dark and how sharp it came out. */
+export function analysePhoto(img: HTMLImageElement): PhotoCheck {
+  const max = 480
+  const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
+  const w = Math.max(1, Math.round(img.naturalWidth * scale))
+  const h = Math.max(1, Math.round(img.naturalHeight * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) {
+    return { width: img.naturalWidth, height: img.naturalHeight, brightness: 0, sharpness: 0, warnings: [] }
+  }
+  ctx.drawImage(img, 0, 0, w, h)
+  return analyseCanvas(canvas, img.naturalWidth, img.naturalHeight)
+}
+
+export interface VideoFrame {
+  dataUrl: string
+  thumb: string
+  check: PhotoCheck
+  /** where in the video it was taken, in seconds */
+  time: number
+}
+
+/** Pull still frames out of a walk-around video, on the device, no upload. */
+export async function extractVideoFrames(file: File, count = 8): Promise<{ duration: number; frames: VideoFrame[] }> {
+  const url = URL.createObjectURL(file)
+  const video = document.createElement('video')
+  video.src = url
+  video.muted = true
+  video.playsInline = true
+  video.preload = 'auto'
+
+  await new Promise<void>((resolve, reject) => {
+    video.onloadedmetadata = () => resolve()
+    video.onerror = () => reject(new Error('video-failed'))
+  })
+  const duration = video.duration
+  const frames: VideoFrame[] = []
+  if (!isFinite(duration) || duration < 0.5) {
+    URL.revokeObjectURL(url)
+    return { duration: 0, frames }
+  }
+
+  const grab = (time: number) => new Promise<void>((resolve) => {
+    const onSeeked = () => {
+      const max = 720
+      const scale = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale))
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale))
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+        const check = analyseCanvas(canvas, video.videoWidth, video.videoHeight)
+        frames.push({
+          dataUrl: canvas.toDataURL('image/jpeg', 0.8),
+          thumb: canvas.toDataURL('image/jpeg', 0.6),
+          check,
+          time,
+        })
+      }
+      video.removeEventListener('seeked', onSeeked)
+      resolve()
+    }
+    video.addEventListener('seeked', onSeeked)
+    video.currentTime = Math.min(Math.max(0.05, time), Math.max(0.05, duration - 0.05))
+  })
+
+  for (let i = 0; i < count; i++) {
+    await grab((duration * (i + 0.5)) / count)
+  }
+  URL.revokeObjectURL(url)
+  return { duration, frames }
 }
 
 /** A phone picture is several megabytes; keep a small copy for the project. */

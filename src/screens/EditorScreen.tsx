@@ -181,7 +181,11 @@ export function EditorScreen() {
     if (!project) return
     let alive = true
     db.scans.where('projectId').equals(project.id).toArray()
-      .then((rows) => { if (alive) setPhotos(rows) })
+      .then((rows) => {
+        if (!alive) return
+        const order = (id: string) => SCAN_VIEWS.findIndex((v) => v.id === id)
+        setPhotos(rows.slice().sort((a, b) => order(a.viewId) - order(b.viewId)))
+      })
       .catch(() => {})
     return () => { alive = false }
   }, [project?.id])

@@ -120,7 +120,7 @@ export function Library() {
     const p = await db.projects.get(projectId)
     if (!p) return
     const instance = {
-      id: uid('fur'), catalogId: pf.baseId, name: pf.name, category: pf.category,
+      id: uid('fur'), catalogId: pf.baseId, personalId: pf.id, name: pf.name, category: pf.category,
       position: { x: 0, y: 0, z: 0 }, rotationY: 0, size: { ...pf.size },
       color: pf.color, material: pf.material, locked: false, hidden: false,
     }

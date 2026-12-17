@@ -65,6 +65,8 @@ export type FurnitureCategory =
 export interface FurnitureInstance {
   id: string
   catalogId: string
+  /** set when the piece came from his own library, so its photo can follow it */
+  personalId?: string
   name: string
   category: FurnitureCategory
   position: { x: number; y: number; z: number }

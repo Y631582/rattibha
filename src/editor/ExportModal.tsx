@@ -5,6 +5,7 @@ import { FloorPlan } from '../components/FloorPlan'
 import { Modal } from '../components/ui'
 import { fmtArea, fmtLen, roomPolygon, wallsOf } from '../lib/geometry'
 import { t } from '../lib/i18n'
+import { db } from '../lib/db'
 import { encodeShare, shareUrl } from '../lib/share'
 import { useEditor } from '../store/editor'
 
@@ -123,6 +124,11 @@ export function ExportModal({ open, onClose }: { open: boolean; onClose: () => v
   const report = async () => {
     setBusy('pdf')
     try {
+      // his own photographed pieces that are in this design, for the appendix page
+      const ownIds = new Set(items.map((f) => f.personalId).filter(Boolean) as string[])
+      const ownPieces = ownIds.size
+        ? (await db.personalFurniture.toArray()).filter((pf) => ownIds.has(pf.id) && pf.photo && pf.photoInReport !== false)
+        : []
       const png = await planPng()
       const svgMarkup = planRef.current?.querySelector('svg')
         ? new XMLSerializer().serializeToString(planRef.current.querySelector('svg') as SVGSVGElement)
@@ -185,6 +191,17 @@ ${shot3d ? `<h2>الأوضة بالتصميم</h2><img class="shot" src="${shot3
 
 <h2>الملاحظات الهندسية</h2>
 <table><tbody>${result.findings.map((f) => `<tr><td>${f.level === 'error' ? 'خطأ' : f.level === 'warn' ? 'تحذير' : 'سليم'}</td><td>${f.title}</td><td>${f.detail ?? ''}</td></tr>`).join('')}</tbody></table>
+
+${ownPieces.length ? `<div style="page-break-before: always"></div>
+<h2>ملحق صور قطعك</h2>
+<div class="sub">دي القطع اللي صوّرتها بنفسك وحطيتها في التصميم. الصورة للتعريف، والمقاسات المكتوبة جنبها هي اللي محسوبة في التقرير.</div>
+<div class="grid" style="margin-top:8px">
+${ownPieces.map((pf) => `<div class="box">
+  <img src="${pf.photo}" alt="${pf.name}" style="width:100%;max-height:70mm;object-fit:cover;border-radius:6px;border:1px solid #E3DDD2">
+  <div class="big" style="margin-top:4px">${pf.name}</div>
+  <div class="sub num">${Math.round(pf.size.width * 100)} × ${Math.round(pf.size.depth * 100)} × ${Math.round(pf.size.height * 100)} سم</div>
+</div>`).join('')}
+</div>` : ''}
 
 <div class="foot">من صنع المهندس يوسف كرم · رتّبها</div>
 </body></html>`

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { BrandMark } from '../components/AppShell'
 import { Badge, Button, Card, Field, Input, Modal, Segmented } from '../components/ui'
+import { InstallCard } from '../components/InstallCard'
 import { useTheme } from '../components/theme'
 import { changePassword, updateUser } from '../lib/auth'
 import { db } from '../lib/db'
@@ -134,6 +135,10 @@ export function Settings() {
           <Button variant="ghost" className="text-red-600 hover:bg-red-50 dark:text-red-400" onClick={() => setConfirmDelete(true)}><Trash2 size={15} /> {t('settings.deleteAccount')}</Button>
         </div>
       </Card>
+
+      <div className="mt-4">
+        <InstallCard />
+      </div>
 
       <Card className="mt-4 p-5">
         <p className="text-[13.5px] font-bold text-ink-800 dark:text-ink-50">{t('settings.about')}</p>

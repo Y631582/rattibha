@@ -24,7 +24,8 @@ export interface OptimiseResult {
 }
 
 const problems = (a: Analysis) =>
-  a.outside.length + a.collisions.length + a.doorBlocks.length + a.drawerBlocks.length + a.columnHits.length
+  a.outside.length + a.collisions.length + a.doorBlocks.length + a.drawerBlocks.length +
+  a.columnHits.length + a.drawerWalls.length
 
 /** lower is better: real problems first, then walking clearance, then free floor */
 const score = (a: Analysis) => problems(a) * 1000 - Math.min(a.minGap, 1.5) * 100 + a.freeArea * 0.001
@@ -46,11 +47,11 @@ function candidates(project: Project, item: FurnitureInstance): Candidate[] {
         t + item.size.width / 2 > o.offset - 0.05 &&
         t - item.size.width / 2 < o.offset + o.width + 0.05)
       if (onOpening) continue
-      out.push({
-        x: +(wall.a.x + wall.dir.x * t + wall.normal.x * off).toFixed(3),
-        z: +(wall.a.z + wall.dir.z * t + wall.normal.z * off).toFixed(3),
-        rotationY: +wall.rotY.toFixed(4),
-      })
+      const x = +(wall.a.x + wall.dir.x * t + wall.normal.x * off).toFixed(3)
+      const z = +(wall.a.z + wall.dir.z * t + wall.normal.z * off).toFixed(3)
+      // both ways round: a piece whose drawers face the wall is worse than one facing the room
+      out.push({ x, z, rotationY: +wall.rotY.toFixed(4) })
+      out.push({ x, z, rotationY: +(wall.rotY + Math.PI).toFixed(4) })
     }
   }
   return out

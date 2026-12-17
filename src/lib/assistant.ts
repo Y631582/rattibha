@@ -96,6 +96,7 @@ export function buildSuggestions(project: Project, result?: Analysis): Suggestio
         after.outside.includes(item.id) ||
         after.columnHits.some((h) => h.item === item.id) ||
         after.doorBlocks.some((d) => d.item === item.id) ||
+        after.drawerBlocks.some((d) => d.item === item.id || d.blocker === item.id) ||
         after.collisions.some((c) => c.a === item.id || c.b === item.id)
       return !bad
     })

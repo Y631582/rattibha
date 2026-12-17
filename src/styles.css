@@ -1,0 +1,51 @@
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/cairo-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0898-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'Cairo';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url('/fonts/cairo-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-sand-50 text-ink-800 font-sans antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.dark body { @apply bg-ink-900 text-ink-100; }
+  * { -webkit-font-smoothing: antialiased; }
+  ::selection { @apply bg-brand-200 text-brand-900; }
+  input, select, textarea, button { font-family: inherit; }
+  /* numerals stay latin & tabular in engineering fields */
+  .num { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  .surface { @apply bg-white border border-ink-100 shadow-card dark:bg-ink-800 dark:border-ink-700; }
+  .muted { @apply text-ink-400 dark:text-ink-300; }
+  .focus-ring { @apply outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-ink-900; }
+  .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+  .scroll-thin::-webkit-scrollbar-thumb { @apply bg-ink-200 dark:bg-ink-600 rounded-full; }
+  .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+  .grid-paper {
+    background-image: radial-gradient(circle at 1px 1px, rgba(11,15,20,0.10) 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+  html.dark .grid-paper {
+    background-image: radial-gradient(circle at 1px 1px, rgba(255,255,255,0.10) 1px, transparent 0);
+  }
+}

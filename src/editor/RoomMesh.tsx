@@ -1,0 +1,134 @@
+import { Edges } from '@react-three/drei'
+import { useMemo } from 'react'
+import * as THREE from 'three'
+import { materialProps } from '../lib/catalog'
+import { openingFrame, roomPolygon, wallPanels, wallsOf } from '../lib/geometry'
+import type { DesignState, RoomSpec } from '../lib/types'
+
+export function useRoomGeometry(room: RoomSpec) {
+  return useMemo(() => {
+    const poly = roomPolygon(room)
+    return { poly, panels: wallPanels(room, poly), walls: wallsOf(poly) }
+  }, [room])
+}
+
+export function RoomMesh({
+  room, design, selectedWall, onSelectWall, engineering, hideCeiling,
+}: {
+  room: RoomSpec
+  design: DesignState
+  selectedWall: number | null
+  onSelectWall: (i: number) => void
+  engineering: boolean
+  hideCeiling: boolean
+}) {
+  const { poly, panels, walls } = useRoomGeometry(room)
+
+  const floorShape = useMemo(() => {
+    const s = new THREE.Shape()
+    poly.forEach((p, i) => (i === 0 ? s.moveTo(p.x, -p.z) : s.lineTo(p.x, -p.z)))
+    s.closePath()
+    return s
+  }, [poly])
+
+  const ceilShape = useMemo(() => {
+    const s = new THREE.Shape()
+    poly.forEach((p, i) => (i === 0 ? s.moveTo(p.x, p.z) : s.lineTo(p.x, p.z)))
+    s.closePath()
+    return s
+  }, [poly])
+
+  const floorMat = materialProps(design.floor.material)
+  const ceilMat = materialProps(design.ceiling.material)
+  const H = room.height
+
+  return (
+    <group>
+      <mesh rotation-x={-Math.PI / 2} receiveShadow position={[0, 0, 0]}>
+        <shapeGeometry args={[floorShape]} />
+        <meshStandardMaterial
+          color={engineering ? '#F4F6F8' : design.floor.color}
+          roughness={engineering ? 0.95 : floorMat.roughness}
+          metalness={engineering ? 0 : floorMat.metalness}
+          side={THREE.FrontSide}
+        />
+      </mesh>
+
+      {!hideCeiling && (
+        <mesh rotation-x={Math.PI / 2} position={[0, H, 0]}>
+          <shapeGeometry args={[ceilShape]} />
+          <meshStandardMaterial
+            color={engineering ? '#FFFFFF' : design.ceiling.color}
+            roughness={engineering ? 0.95 : ceilMat.roughness}
+            side={THREE.FrontSide}
+          />
+        </mesh>
+      )}
+
+      {panels.map((p) => {
+        const style = design.wallStyles[String(p.wallIndex)]
+        const mat = materialProps(style?.material ?? 'paint')
+        const isSel = selectedWall === p.wallIndex
+        const wall = walls[p.wallIndex]
+        // A single-sided plane on the inner face: from outside you always see into
+        // the room, and from inside the wall you face is solid.
+        const facesInward = wall.dir.x * wall.normal.z - wall.dir.z * wall.normal.x >= 0
+        return (
+          <mesh
+            key={p.key}
+            position={[p.cx + wall.normal.x * (p.t / 2), p.cy, p.cz + wall.normal.z * (p.t / 2)]}
+            rotation-y={p.rotY + (facesInward ? 0 : Math.PI)}
+            receiveShadow
+            onClick={(e) => { e.stopPropagation(); onSelectWall(p.wallIndex) }}
+          >
+            <planeGeometry args={[p.w, p.h]} />
+            <meshStandardMaterial
+              color={isSel ? '#2FA98A' : engineering ? '#E4EAF0' : style?.color ?? '#EDE7DD'}
+              roughness={engineering ? 0.9 : mat.roughness}
+              metalness={engineering ? 0 : mat.metalness}
+              side={THREE.FrontSide}
+            />
+            {engineering && <Edges color="#94A3B8" threshold={20} />}
+          </mesh>
+        )
+      })}
+
+      {room.openings.map((o) => {
+        const f = openingFrame(room, poly, o)
+        if (!f) return null
+        const isDoor = o.type === 'door'
+        const frameColor = engineering ? '#64748B' : '#F3EFE6'
+        return (
+          <group key={o.id} position={[f.cx, 0, f.cz]} rotation-y={f.rotY}>
+            <mesh position={[0, f.y, 0]} castShadow>
+              <boxGeometry args={[Math.max(0.05, o.width - 0.08), Math.max(0.05, o.height - 0.08), 0.035]} />
+              <meshStandardMaterial
+                color={engineering ? '#CBD5E1' : isDoor ? '#8A5A38' : '#C7DEE7'}
+                roughness={isDoor ? 0.55 : 0.06}
+                metalness={isDoor ? 0.05 : 0.15}
+                transparent={!isDoor && !engineering}
+                opacity={isDoor || engineering ? 1 : 0.32}
+              />
+            </mesh>
+            <mesh position={[0, o.sill + o.height, 0]}>
+              <boxGeometry args={[o.width, 0.05, room.wallThickness + 0.03]} />
+              <meshStandardMaterial color={frameColor} roughness={0.8} />
+            </mesh>
+            {[-1, 1].map((s) => (
+              <mesh key={s} position={[(s * o.width) / 2, f.y, 0]}>
+                <boxGeometry args={[0.05, o.height, room.wallThickness + 0.03]} />
+                <meshStandardMaterial color={frameColor} roughness={0.8} />
+              </mesh>
+            ))}
+            {isDoor && (
+              <mesh position={[o.width / 2 - 0.09, o.sill + 1.05, 0.05]}>
+                <sphereGeometry args={[0.035, 12, 12]} />
+                <meshStandardMaterial color="#B08D57" metalness={0.7} roughness={0.3} />
+              </mesh>
+            )}
+          </group>
+        )
+      })}
+    </group>
+  )
+}

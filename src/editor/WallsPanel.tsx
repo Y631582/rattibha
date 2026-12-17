@@ -1,0 +1,128 @@
+import { DoorOpen, RectangleHorizontal, Trash2 } from 'lucide-react'
+import { useMemo } from 'react'
+import { Badge, Button, ColorRow, Field, NumberInput, Select } from '../components/ui'
+import { roomPolygon, uid, wallsOf } from '../lib/geometry'
+import type { MaterialKind } from '../lib/types'
+import { useEditor } from '../store/editor'
+
+const WALL_COLORS = ['#EDE7DD', '#F7F5F0', '#DCD2BF', '#C9B79B', '#8FA3A0', '#7C8794', '#3C4652', '#B9A88F', '#A8B8A0', '#C9A6A0']
+const FLOOR_COLORS = ['#C9B79B', '#B7A28A', '#DCD2BF', '#8A6A4F', '#9AA0A6', '#E7E3DA', '#6E7B72', '#A48F76']
+const MATERIALS: { value: MaterialKind; label: string }[] = [
+  { value: 'paint', label: 'دهان' },
+  { value: 'wood', label: 'خشب' },
+  { value: 'stone', label: 'حجر / رخام' },
+  { value: 'fabric', label: 'قماش / ورق حائط' },
+  { value: 'metal', label: 'معدن' },
+  { value: 'glass', label: 'زجاج' },
+  { value: 'rattan', label: 'خيزران' },
+]
+
+export function WallsPanel() {
+  const project = useEditor((s) => s.project)!
+  const selectedWall = useEditor((s) => s.selectedWall)
+  const selectWall = useEditor((s) => s.selectWall)
+  const setWallStyle = useEditor((s) => s.setWallStyle)
+  const patchDesign = useEditor((s) => s.patchDesign)
+  const setRoom = useEditor((s) => s.setRoom)
+  const beginChange = useEditor((s) => s.beginChange)
+
+  const poly = useMemo(() => roomPolygon(project.room), [project.room])
+  const walls = useMemo(() => wallsOf(poly), [poly])
+  const style = selectedWall != null ? project.design.wallStyles[String(selectedWall)] : undefined
+
+  const addOpening = (type: 'door' | 'window') => {
+    if (selectedWall == null) return
+    const wall = walls[selectedWall]
+    const width = type === 'door' ? 0.9 : 1.2
+    const height = type === 'door' ? 2.1 : 1.3
+    beginChange()
+    setRoom({
+      ...project.room,
+      openings: [...project.room.openings, {
+        id: uid('opn'), wallIndex: selectedWall, type,
+        offset: Math.max(0, wall.length / 2 - width / 2),
+        width, height, sill: type === 'door' ? 0 : 0.9,
+      }],
+    })
+  }
+
+  return (
+    <div className="space-y-4 p-4">
+      <div>
+        <p className="mb-2 text-[12px] font-bold text-ink-600 dark:text-ink-200">الحوائط</p>
+        <div className="flex flex-wrap gap-1.5">
+          {walls.map((w) => (
+            <button
+              key={w.index}
+              onClick={() => selectWall(w.index)}
+              className={`rounded-lg border px-2.5 py-1.5 text-[11.5px] font-bold transition ${selectedWall === w.index ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-200' : 'border-ink-200 text-ink-500 dark:border-ink-700 dark:text-ink-300'}`}
+            >
+              حيطة {w.index + 1} · {w.length.toFixed(2)}م
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {selectedWall != null && (
+        <div className="space-y-3 rounded-xl border border-ink-200 p-3 dark:border-ink-700">
+          <div className="flex items-center justify-between">
+            <p className="text-[12.5px] font-bold text-ink-700 dark:text-ink-100">لون حيطة {selectedWall + 1}</p>
+            <span className="h-5 w-5 rounded-full border border-ink-200" style={{ backgroundColor: style?.color ?? '#EDE7DD' }} />
+          </div>
+          <ColorRow value={style?.color ?? '#EDE7DD'} colors={WALL_COLORS} onChange={(c) => { beginChange(); setWallStyle(selectedWall, { color: c }) }} />
+          <Field label="الخامة">
+            <Select value={style?.material ?? 'paint'} onChange={(v) => { beginChange(); setWallStyle(selectedWall, { material: v as MaterialKind }) }}>
+              {MATERIALS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+            </Select>
+          </Field>
+          <div className="flex gap-1.5">
+            <Button size="sm" variant="secondary" className="flex-1" onClick={() => addOpening('door')}><DoorOpen size={13} /> باب</Button>
+            <Button size="sm" variant="secondary" className="flex-1" onClick={() => addOpening('window')}><RectangleHorizontal size={13} /> شباك</Button>
+          </div>
+        </div>
+      )}
+
+      {project.room.openings.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-[12px] font-bold text-ink-600 dark:text-ink-200">الفتحات</p>
+          {project.room.openings.map((o) => (
+            <div key={o.id} className="flex items-center justify-between rounded-lg bg-ink-50 px-2.5 py-1.5 dark:bg-ink-800/70">
+              <span className="text-[11.5px] font-semibold text-ink-600 dark:text-ink-200">
+                {o.type === 'door' ? 'باب' : 'شباك'} · حيطة {o.wallIndex + 1} · {Math.round(o.width * 100)}×{Math.round(o.height * 100)}
+              </span>
+              <button
+                onClick={() => { beginChange(); setRoom({ ...project.room, openings: project.room.openings.filter((x) => x.id !== o.id) }) }}
+                className="text-ink-300 hover:text-red-600"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-3 rounded-xl border border-ink-200 p-3 dark:border-ink-700">
+        <p className="text-[12.5px] font-bold text-ink-700 dark:text-ink-100">الأرضية</p>
+        <ColorRow value={project.design.floor.color} colors={FLOOR_COLORS} onChange={(c) => { beginChange(); patchDesign({ floor: { ...project.design.floor, color: c } }) }} />
+        <Field label="خامة الأرضية">
+          <Select value={project.design.floor.material} onChange={(v) => { beginChange(); patchDesign({ floor: { ...project.design.floor, material: v as MaterialKind } }) }}>
+            {MATERIALS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+          </Select>
+        </Field>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-ink-200 p-3 dark:border-ink-700">
+        <div className="flex items-center justify-between">
+          <p className="text-[12.5px] font-bold text-ink-700 dark:text-ink-100">أبعاد الأوضة</p>
+          <Badge tone="neutral">{project.room.width} × {project.room.depth} م</Badge>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="الطول"><NumberInput value={project.room.width} step={0.05} min={1} suffix="م" onChange={(v) => { beginChange(); setRoom({ ...project.room, width: Math.max(1, v) }) }} /></Field>
+          <Field label="العرض"><NumberInput value={project.room.depth} step={0.05} min={1} suffix="م" onChange={(v) => { beginChange(); setRoom({ ...project.room, depth: Math.max(1, v) }) }} /></Field>
+          <Field label="الارتفاع"><NumberInput value={project.room.height} step={0.05} min={1.8} suffix="م" onChange={(v) => { beginChange(); setRoom({ ...project.room, height: Math.max(1.8, v) }) }} /></Field>
+        </div>
+        <p className="text-[11px] leading-relaxed text-ink-400">لو صغّرت الأوضة، راجع الأثاث اللي برّه الحدود من تاب التحليل.</p>
+      </div>
+    </div>
+  )
+}

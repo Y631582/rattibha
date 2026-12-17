@@ -1,0 +1,228 @@
+import { create } from 'zustand'
+import { CATALOG_BY_ID } from '../lib/catalog'
+import { uid } from '../lib/geometry'
+import type { DesignState, FurnitureInstance, MaterialKind, Project, RoomSpec, SurfaceStyle } from '../lib/types'
+
+export type Tool = 'select' | 'translate' | 'rotate' | 'scale'
+export type PanelKind = 'add' | 'walls' | 'analysis' | 'none'
+export type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'error'
+export type ViewName = 'iso' | 'top' | 'front' | 'side'
+
+export interface EditorStore {
+  project: Project | null
+  selectedId: string | null
+  selectedWall: number | null
+  tool: Tool
+  panel: PanelKind
+  snap: boolean
+  view: ViewName
+  ortho: boolean
+  compare: boolean
+  history: DesignState[]
+  future: DesignState[]
+  saveState: SaveState
+  lastSavedAt: number | null
+  load: (p: Project) => void
+  close: () => void
+  select: (id: string | null) => void
+  selectWall: (index: number | null) => void
+  setTool: (t: Tool) => void
+  setPanel: (p: PanelKind) => void
+  toggleSnap: () => void
+  setView: (v: ViewName) => void
+  setOrtho: (v: boolean) => void
+  setCompare: (v: boolean) => void
+  beginChange: () => void
+  patchDesign: (patch: Partial<DesignState>) => void
+  addFurniture: (catalogId: string, at?: { x: number; z: number }) => void
+  updateFurniture: (id: string, patch: Partial<FurnitureInstance>) => void
+  removeFurniture: (id: string) => void
+  duplicateFurniture: (id: string) => void
+  setWallStyle: (wallIndex: number, patch: Partial<SurfaceStyle>) => void
+  setRoom: (room: RoomSpec) => void
+  undo: () => void
+  redo: () => void
+  markSaving: () => void
+  markSaved: (at: number) => void
+  markError: () => void
+}
+
+const clone = (d: DesignState): DesignState => JSON.parse(JSON.stringify(d))
+
+export const useEditor = create<EditorStore>((set, get) => ({
+  project: null,
+  selectedId: null,
+  selectedWall: null,
+  tool: 'translate',
+  panel: 'add',
+  snap: true,
+  view: 'iso',
+  ortho: false,
+  compare: false,
+  history: [],
+  future: [],
+  saveState: 'idle',
+  lastSavedAt: null,
+
+  load: (p) => set({
+    project: p, selectedId: null, selectedWall: null, history: [], future: [],
+    saveState: 'saved', lastSavedAt: p.updatedAt, compare: false, tool: 'translate', panel: 'add',
+  }),
+  close: () => set({ project: null, selectedId: null, history: [], future: [] }),
+  select: (id) => set({ selectedId: id, selectedWall: null }),
+  selectWall: (index) => set({ selectedWall: index, selectedId: null }),
+  setTool: (tool) => set({ tool }),
+  setPanel: (panel) => set((s) => ({ panel: s.panel === panel ? 'none' : panel })),
+  toggleSnap: () => set((s) => ({ snap: !s.snap })),
+  setView: (view) => set({ view }),
+  setOrtho: (ortho) => set({ ortho }),
+  setCompare: (compare) => set({ compare }),
+
+  beginChange: () => {
+    const { project, history } = get()
+    if (!project) return
+    set({ history: [...history, clone(project.design)].slice(-40), future: [] })
+  },
+
+  patchDesign: (patch) => {
+    const { project, history } = get()
+    if (!project) return
+    set({
+      project: { ...project, design: { ...project.design, ...patch }, updatedAt: Date.now() },
+      history: [...history, clone(project.design)].slice(-40),
+      future: [],
+      saveState: 'dirty',
+    })
+  },
+
+  addFurniture: (catalogId, at) => {
+    const { project, history } = get()
+    const item = CATALOG_BY_ID[catalogId]
+    if (!project || !item) return
+    const f: FurnitureInstance = {
+      id: uid('fur'),
+      catalogId,
+      name: item.name,
+      category: item.category,
+      position: { x: +(at?.x ?? 0).toFixed(3), y: 0, z: +(at?.z ?? 0).toFixed(3) },
+      rotationY: 0,
+      size: { ...item.size },
+      color: item.color,
+      material: item.material,
+      locked: false,
+      hidden: false,
+    }
+    set({
+      project: { ...project, design: { ...project.design, furniture: [...project.design.furniture, f] }, updatedAt: Date.now() },
+      history: [...history, clone(project.design)].slice(-40),
+      future: [],
+      selectedId: f.id,
+      selectedWall: null,
+      saveState: 'dirty',
+    })
+  },
+
+  updateFurniture: (id, patch) => {
+    const { project } = get()
+    if (!project) return
+    set({
+      project: {
+        ...project,
+        design: {
+          ...project.design,
+          furniture: project.design.furniture.map((f) => (f.id === id ? { ...f, ...patch } : f)),
+        },
+        updatedAt: Date.now(),
+      },
+      saveState: 'dirty',
+    })
+  },
+
+  removeFurniture: (id) => {
+    const { project, history } = get()
+    if (!project) return
+    set({
+      project: { ...project, design: { ...project.design, furniture: project.design.furniture.filter((f) => f.id !== id) }, updatedAt: Date.now() },
+      history: [...history, clone(project.design)].slice(-40),
+      future: [],
+      selectedId: null,
+      saveState: 'dirty',
+    })
+  },
+
+  duplicateFurniture: (id) => {
+    const { project, history } = get()
+    if (!project) return
+    const src = project.design.furniture.find((f) => f.id === id)
+    if (!src) return
+    const copy: FurnitureInstance = {
+      ...(JSON.parse(JSON.stringify(src)) as FurnitureInstance),
+      id: uid('fur'),
+      position: { ...src.position, x: src.position.x + 0.4, z: src.position.z + 0.4 },
+      locked: false,
+    }
+    set({
+      project: { ...project, design: { ...project.design, furniture: [...project.design.furniture, copy] }, updatedAt: Date.now() },
+      history: [...history, clone(project.design)].slice(-40),
+      future: [],
+      selectedId: copy.id,
+      saveState: 'dirty',
+    })
+  },
+
+  setWallStyle: (wallIndex, patch) => {
+    const { project, history } = get()
+    if (!project) return
+    const key = String(wallIndex)
+    const current = project.design.wallStyles[key] ?? { color: '#EDE7DD', material: 'paint' as MaterialKind, roughness: 0.9 }
+    set({
+      project: {
+        ...project,
+        design: { ...project.design, wallStyles: { ...project.design.wallStyles, [key]: { ...current, ...patch } } },
+        updatedAt: Date.now(),
+      },
+      history: [...history, clone(project.design)].slice(-40),
+      future: [],
+      saveState: 'dirty',
+    })
+  },
+
+  setRoom: (room) => {
+    const { project, history } = get()
+    if (!project) return
+    set({
+      project: { ...project, room, updatedAt: Date.now() },
+      history: [...history, clone(project.design)].slice(-40),
+      future: [],
+      saveState: 'dirty',
+    })
+  },
+
+  undo: () => {
+    const { project, history, future } = get()
+    if (!project || history.length === 0) return
+    const prev = history[history.length - 1]
+    set({
+      project: { ...project, design: prev, updatedAt: Date.now() },
+      history: history.slice(0, -1),
+      future: [clone(project.design), ...future].slice(0, 40),
+      saveState: 'dirty',
+    })
+  },
+
+  redo: () => {
+    const { project, history, future } = get()
+    if (!project || future.length === 0) return
+    const next = future[0]
+    set({
+      project: { ...project, design: next, updatedAt: Date.now() },
+      history: [...history, clone(project.design)].slice(-40),
+      future: future.slice(1),
+      saveState: 'dirty',
+    })
+  },
+
+  markSaving: () => set({ saveState: 'saving' }),
+  markSaved: (at) => set({ saveState: 'saved', lastSavedAt: at }),
+  markError: () => set({ saveState: 'error' }),
+}))

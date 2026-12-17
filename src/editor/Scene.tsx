@@ -1,0 +1,215 @@
+import { ContactShadows, Edges, Grid, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls } from '@react-three/drei'
+import { Canvas, useThree } from '@react-three/fiber'
+import { Suspense, useEffect } from 'react'
+import * as THREE from 'three'
+import type { FurnitureInstance } from '../lib/types'
+import { useEditor } from '../store/editor'
+import { FurnitureMesh } from './FurnitureMesh'
+import { RoomMesh } from './RoomMesh'
+
+function CameraRig() {
+  const view = useEditor((s) => s.view)
+  const room = useEditor((s) => s.project!.room)
+  const camera = useThree((s) => s.camera)
+  const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null
+  const size = useThree((s) => s.size)
+
+  useEffect(() => {
+    const maxDim = Math.max(room.width, room.depth)
+    const d = maxDim * 0.95 + 1.6
+    const h = room.height
+    let pos: [number, number, number] = [d * 0.68, h * 1.15 + maxDim * 0.35, d * 0.68]
+    if (view === 'top') pos = [0, maxDim * 1.75 + 1, 0.001]
+    if (view === 'front') pos = [0, h * 0.55, maxDim * 1.55 + 1.5]
+    if (view === 'side') pos = [maxDim * 1.55 + 1.5, h * 0.55, 0]
+    camera.position.set(pos[0], pos[1], pos[2])
+    if ((camera as THREE.OrthographicCamera).isOrthographicCamera) {
+      const cam = camera as THREE.OrthographicCamera
+      cam.zoom = Math.min(size.width, size.height) / (maxDim * 1.5)
+      cam.updateProjectionMatrix()
+    }
+    const target = new THREE.Vector3(0, view === 'top' ? 0 : h * 0.45, 0)
+    camera.lookAt(target)
+    if (controls) { controls.target.copy(target); controls.update() }
+  }, [view, camera, controls, room.width, room.depth, room.height, size.width, size.height])
+
+  return null
+}
+
+function Lights() {
+  const night = useEditor((s) => s.project!.design.lighting === 'night')
+  const engineering = useEditor((s) => s.project!.design.viewMode === 'engineering')
+  const room = useEditor((s) => s.project!.room)
+  const lamps = useEditor((s) => s.project!.design.furniture.filter((f) => f.category === 'lighting' && !f.hidden))
+
+  return (
+    <>
+      <ambientLight intensity={engineering ? 1.15 : night ? 0.22 : 0.5} />
+      {!engineering && (
+        <hemisphereLight args={[night ? '#243447' : '#dfe9f5', '#6b5b45', night ? 0.25 : 0.55]} />
+      )}
+      <directionalLight
+        position={[room.width * 0.9 + 4, 7.5, room.depth * 0.6 + 3]}
+        intensity={engineering ? 0.55 : night ? 0.12 : 2.1}
+        color={night ? '#9db4d0' : '#fff4e2'}
+        castShadow={!engineering}
+        shadow-mapSize={[1024, 1024]}
+        shadow-camera-left={-12}
+        shadow-camera-right={12}
+        shadow-camera-top={12}
+        shadow-camera-bottom={-12}
+        shadow-bias={-0.0006}
+      />
+      {night && (
+        <pointLight position={[0, room.height - 0.15, 0]} intensity={7} distance={9} color="#ffd9a8" castShadow={!engineering} />
+      )}
+      {night && lamps.map((l) => (
+        <pointLight
+          key={l.id}
+          position={[l.position.x, l.size.height * 0.85, l.position.z]}
+          intensity={3}
+          distance={5}
+          color="#ffd7a0"
+        />
+      ))}
+    </>
+  )
+}
+
+function SelectionOutline({ item }: { item: FurnitureInstance }) {
+  return (
+    <mesh position={[0, item.size.height / 2, 0]}>
+      <boxGeometry args={[item.size.width + 0.05, item.size.height + 0.05, item.size.depth + 0.05]} />
+      <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      <Edges color="#12876B" lineWidth={1.6} />
+    </mesh>
+  )
+}
+
+function FurnitureLayer() {
+  const furniture = useEditor((s) => s.project!.design.furniture)
+  const engineering = useEditor((s) => s.project!.design.viewMode === 'engineering')
+  const selectedId = useEditor((s) => s.selectedId)
+  const select = useEditor((s) => s.select)
+  const tool = useEditor((s) => s.tool)
+  const snap = useEditor((s) => s.snap)
+  const beginChange = useEditor((s) => s.beginChange)
+  const updateFurniture = useEditor((s) => s.updateFurniture)
+
+  return (
+    <>
+      {furniture.map((f) => {
+        if (f.hidden) return null
+        const selected = f.id === selectedId
+        const group = (
+          <group
+            key={f.id}
+            position={[f.position.x, f.position.y, f.position.z]}
+            rotation-y={f.rotationY}
+            onClick={(e) => { e.stopPropagation(); select(f.id) }}
+          >
+            <FurnitureMesh item={f} engineering={engineering} />
+            {selected && <SelectionOutline item={f} />}
+          </group>
+        )
+        if (!selected || f.locked || tool === 'select') return group
+        return (
+          <TransformControls
+            key={`tc-${f.id}`}
+            mode={tool}
+            translationSnap={snap ? 0.05 : undefined}
+            rotationSnap={snap ? Math.PI / 12 : undefined}
+            scaleSnap={snap ? 0.05 : undefined}
+            size={0.8}
+            onMouseDown={beginChange}
+            onMouseUp={(e) => {
+              const obj = (e?.target as unknown as { object?: THREE.Object3D })?.object
+              const g = obj as THREE.Group | undefined
+              if (!g) return
+              updateFurniture(f.id, {
+                position: { x: +g.position.x.toFixed(3), y: 0, z: +g.position.z.toFixed(3) },
+                rotationY: +g.rotation.y.toFixed(4),
+                size: {
+                  width: +(f.size.width * g.scale.x).toFixed(3),
+                  height: +(f.size.height * g.scale.y).toFixed(3),
+                  depth: +(f.size.depth * g.scale.z).toFixed(3),
+                },
+              })
+              g.scale.set(1, 1, 1)
+            }}
+          >
+            {group}
+          </TransformControls>
+        )
+      })}
+    </>
+  )
+}
+
+export function Scene() {
+  const project = useEditor((s) => s.project)
+  const ortho = useEditor((s) => s.ortho)
+  const view = useEditor((s) => s.view)
+  const select = useEditor((s) => s.select)
+  const selectWall = useEditor((s) => s.selectWall)
+  const selectedWall = useEditor((s) => s.selectedWall)
+  const design = useEditor((s) => s.project!.design)
+
+  if (!project) return null
+  const engineering = design.viewMode === 'engineering'
+  const night = design.lighting === 'night'
+
+  return (
+    <Canvas
+      shadows={!engineering}
+      dpr={[1, 1.75]}
+      gl={{ antialias: true, preserveDrawingBuffer: true }}
+      onPointerMissed={() => { select(null); selectWall(null) }}
+      className="touch-none"
+    >
+      <color attach="background" args={[night ? '#0e141b' : engineering ? '#f2f5f8' : '#e9eef4']} />
+      <fog attach="fog" args={[night ? '#0e141b' : '#e9eef4', 18, 42]} />
+      {ortho
+        ? <OrthographicCamera makeDefault position={[8, 8, 8]} zoom={60} near={-100} far={200} />
+        : <PerspectiveCamera makeDefault position={[8, 6, 8]} fov={48} near={0.05} far={200} />}
+      <CameraRig />
+      <Suspense fallback={null}>
+        <Lights />
+        <RoomMesh
+          room={project.room}
+          design={design}
+          selectedWall={selectedWall}
+          onSelectWall={selectWall}
+          engineering={engineering}
+          hideCeiling={view === 'top'}
+        />
+        <FurnitureLayer />
+        {!engineering && !night && (
+          <ContactShadows position={[0, 0.012, 0]} opacity={0.32} scale={Math.max(project.room.width, project.room.depth) * 2.2} blur={2.4} far={3.5} resolution={512} />
+        )}
+        <Grid
+          position={[0, 0.004, 0]}
+          args={[40, 40]}
+          cellSize={0.25}
+          cellThickness={0.5}
+          cellColor={night ? '#2b3644' : '#c9d3dd'}
+          sectionSize={1}
+          sectionThickness={1}
+          sectionColor={night ? '#3b4a5c' : '#9fadbb'}
+          fadeDistance={26}
+          fadeStrength={1.4}
+          infiniteGrid
+        />
+      </Suspense>
+      <OrbitControls
+        makeDefault
+        enableDamping
+        dampingFactor={0.08}
+        minDistance={1}
+        maxDistance={30}
+        maxPolarAngle={Math.PI / 2.02}
+        target={[0, project.room.height * 0.45, 0]}
+      />
+    </Canvas>
+  )
+}

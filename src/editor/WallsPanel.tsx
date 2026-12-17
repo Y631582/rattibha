@@ -173,6 +173,67 @@ export function WallsPanel() {
 
       <div className="space-y-3 rounded-xl border border-ink-200 p-3 dark:border-ink-700">
         <div className="flex items-center justify-between">
+          <p className="text-[12.5px] font-bold text-ink-700 dark:text-ink-100">فجوات في الحيطة</p>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              const wi = selectedWall ?? 0
+              const wall = walls[wi]
+              if (!wall) return
+              const width = Math.min(0.9, Math.max(0.3, wall.length - 0.4))
+              beginChange()
+              setRoom({
+                ...project.room,
+                recesses: [...(project.room.recesses ?? []), {
+                  id: uid('rec'), wallIndex: wi,
+                  offset: Math.max(0, wall.length / 2 - width / 2),
+                  width, depth: 0.25, sill: 0.4, height: 1.2,
+                }],
+              })
+            }}
+          >
+            ضيف فجوة
+          </Button>
+        </div>
+        {(project.room.recesses ?? []).length === 0 && (
+          <p className="text-[11px] leading-relaxed text-ink-400">
+            مفيش فجوات. الفجوة بتتعمل في الحيطة اللي مختارة دلوقتي، وبتفتح جوه الحيطة نفسها — مش بتغيّر شكل الأوضة ولا بتزحزح الأبواب والشبابيك.
+          </p>
+        )}
+        <div className="space-y-2">
+          {(project.room.recesses ?? []).map((r, i) => (
+            <div key={r.id} className="rounded-lg border border-ink-200 p-2 dark:border-ink-700">
+              <div className="flex items-center justify-between">
+                <span className="text-[11.5px] font-bold text-ink-600 dark:text-ink-200">فجوة {i + 1} · حيطة {r.wallIndex + 1}</span>
+                <button
+                  onClick={() => { beginChange(); setRoom({ ...project.room, recesses: (project.room.recesses ?? []).filter((x) => x.id !== r.id) }) }}
+                  className="text-ink-300 hover:text-red-600"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                <Field label="العرض">
+                  <NumberInput value={Math.round(r.width * 100)} step={5} min={20} suffix="سم" onChange={(v) => { setRoom({ ...project.room, recesses: (project.room.recesses ?? []).map((x) => x.id === r.id ? { ...x, width: Math.max(0.2, v / 100) } : x) }) }} />
+                </Field>
+                <Field label="العمق">
+                  <NumberInput value={Math.round(r.depth * 100)} step={5} min={5} suffix="سم" onChange={(v) => { setRoom({ ...project.room, recesses: (project.room.recesses ?? []).map((x) => x.id === r.id ? { ...x, depth: Math.max(0.05, v / 100) } : x) }) }} />
+                </Field>
+                <Field label="الارتفاع">
+                  <NumberInput value={Math.round(r.height * 100)} step={5} min={10} suffix="سم" onChange={(v) => { setRoom({ ...project.room, recesses: (project.room.recesses ?? []).map((x) => x.id === r.id ? { ...x, height: Math.max(0.1, v / 100) } : x) }) }} />
+                </Field>
+                <Field label="ارتفاعها عن الأرض">
+                  <NumberInput value={Math.round(r.sill * 100)} step={5} min={0} suffix="سم" onChange={(v) => { setRoom({ ...project.room, recesses: (project.room.recesses ?? []).map((x) => x.id === r.id ? { ...x, sill: Math.max(0, v / 100) } : x) }) }} />
+                </Field>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-ink-200 p-3 dark:border-ink-700">
+        <div className="flex items-center justify-between">
           <p className="text-[12.5px] font-bold text-ink-700 dark:text-ink-100">الإضاءة</p>
           <button
             onClick={() => { beginChange(); patchDesign({ light: undefined }) }}

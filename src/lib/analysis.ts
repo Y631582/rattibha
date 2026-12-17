@@ -176,6 +176,28 @@ export function analyze(project: Project, design?: DesignState): Analysis {
     }
   }
 
+  // a niche cut into a wall has to stay inside that wall and off any opening on it
+  const recessWarnings: { id: string; level: 'warn'; title: string; detail: string }[] = []
+  for (const r of project.room.recesses ?? []) {
+    const w = walls[r.wallIndex]
+    if (!w) continue
+    if (r.offset < -0.001 || r.offset + r.width > w.length + 0.001) {
+      recessWarnings.push({
+        id: `rec-out-${r.id}`, level: 'warn', title: 'فجوة برّه الحيطة',
+        detail: `فجوة في حيطة ${r.wallIndex + 1} معدّية آخر الحيطة. صغّر عرضها أو حرّكها لجوه.`,
+      })
+    }
+    const clash = project.room.openings.find(
+      (o) => o.wallIndex === r.wallIndex && o.offset < r.offset + r.width - 0.001 && r.offset < o.offset + o.width - 0.001,
+    )
+    if (clash) {
+      recessWarnings.push({
+        id: `rec-clash-${r.id}`, level: 'warn', title: 'فجوة فوق فتحة',
+        detail: `فجوة في حيطة ${r.wallIndex + 1} واقعة فوق ${clash.type === 'door' ? 'الباب' : 'الشباك'} على نفس الحيطة.`,
+      })
+    }
+  }
+
   // wall by wall: what stands on it, how much of it is used, how much is free
   const wallReadout: WallReadout[] = walls.map((w) => {
     const pieces: string[] = []
@@ -238,7 +260,7 @@ export function analyze(project: Project, design?: DesignState): Analysis {
   }
 
   const nameOf = (id: string) => d.furniture.find((f) => f.id === id)?.name ?? 'قطعة'
-  const findings: Finding[] = []
+  const findings: Finding[] = [...recessWarnings]
 
   for (const c of collisions) {
     findings.push({

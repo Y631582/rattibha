@@ -19,6 +19,7 @@ const MATERIALS: { value: MaterialKind; label: string }[] = [
 
 export function WallsPanel() {
   const project = useEditor((s) => s.project)!
+  const roomSlope = project.room.ceiling?.slope ?? 0
   const selectedWall = useEditor((s) => s.selectedWall)
   const selectWall = useEditor((s) => s.selectWall)
   const setWallStyle = useEditor((s) => s.setWallStyle)
@@ -214,6 +215,30 @@ export function WallsPanel() {
           <Field label="الارتفاع"><NumberInput value={project.room.height} step={0.05} min={1.8} suffix="م" onChange={(v) => { beginChange(); setRoom({ ...project.room, height: Math.max(1.8, v) }) }} /></Field>
         </div>
         <p className="text-[11px] leading-relaxed text-ink-400">لو صغّرت الأوضة، راجع الأثاث اللي برّه الحدود من تاب التحليل.</p>
+
+        <div className="space-y-2 rounded-lg border border-dashed border-ink-200 p-2.5 dark:border-ink-700">
+          <div className="flex items-center justify-between">
+            <p className="text-[12px] font-bold text-ink-700 dark:text-ink-100">سقف مايل</p>
+            <Badge tone="neutral">{roomSlope > 0 ? `بينزل ${roomSlope} م` : 'مستوي'}</Badge>
+          </div>
+          <Field label="فرق الارتفاع"><NumberInput value={roomSlope} step={0.1} min={0} max={1.5} suffix="م" onChange={(v) => { beginChange(); setRoom({ ...project.room, ceiling: { slope: Math.max(0, Math.min(1.5, v)), axis: project.room.ceiling?.axis ?? 'z' } }) }} /></Field>
+          <div className="grid grid-cols-2 gap-2">
+            {([['z', 'بينزل ناحية العرض'], ['x', 'بينزل ناحية الطول']] as const).map(([axis, label]) => {
+              const on = (project.room.ceiling?.axis ?? 'z') === axis
+              return (
+                <button
+                  key={axis}
+                  type="button"
+                  onClick={() => { beginChange(); setRoom({ ...project.room, ceiling: { slope: roomSlope || 0.5, axis } }) }}
+                  className={`rounded-lg border px-2 py-1.5 text-[12px] font-bold transition ${on ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-ink-200 text-ink-600 dark:border-ink-700 dark:text-ink-300'}`}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+          <p className="text-[11px] leading-relaxed text-ink-400">صفر يعني سقف مستوي. القيمة هي الفرق بين أعلى حيطة وأوطى حيطة.</p>
+        </div>
       </div>
     </div>
   )

@@ -305,7 +305,8 @@ export function analyze(project: Project, design?: DesignState): Analysis {
 
   return {
     walls: wallReadout,
-    floorArea, volume: floorArea * H, wallArea, footprint, freeArea, utilization,
+    // a sloping ceiling takes away a wedge half the depth of the slope
+    floorArea, volume: floorArea * Math.max(0, H - (project.room.ceiling?.slope ?? 0) / 2), wallArea, footprint, freeArea, utilization,
     collisions, outside, doorBlocks, drawerBlocks, drawerWalls, columnHits, wallGaps,
     minGap: minGap === Infinity ? 0 : minGap,
     rules, findings,

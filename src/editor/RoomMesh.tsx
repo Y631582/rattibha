@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { materialProps } from '../lib/catalog'
-import { openingFrame, roomPolygon, wallPanels, wallsOf } from '../lib/geometry'
+import { ceilingHeightAt, openingFrame, roomPolygon, wallGables, wallPanels, wallsOf } from '../lib/geometry'
 import type { DesignState, RoomSpec } from '../lib/types'
 import { useEditor } from '../store/editor'
 
@@ -68,9 +68,31 @@ export function RoomMesh({
     return s
   }, [poly])
 
+  // a sloping ceiling is a flat polygon whose corners sit at different heights,
+  // so it is triangulated from the room outline instead of extruded flat
+  const slopeGeo = useMemo(() => {
+    if (!room.ceiling?.slope) return null
+    const pts = poly.map((p) => new THREE.Vector2(p.x, p.z))
+    const faces = THREE.ShapeUtils.triangulateShape(pts, [])
+    const verts: number[] = []
+    for (const f of faces) {
+      for (const i of f) {
+        const p = poly[i]
+        verts.push(p.x, ceilingHeightAt(room, poly, p), p.z)
+      }
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3))
+    g.computeVertexNormals()
+    return g
+  }, [poly, room])
+
+  const gables = useMemo(() => wallGables(room, poly), [room, poly])
+
   const floorMat = materialProps(design.floor.material)
   const ceilMat = materialProps(design.ceiling.material)
   const H = room.height
+  const columnH = (c: { x: number; z: number }) => ceilingHeightAt(room, poly, { x: c.x, z: c.z })
 
   return (
     <group>
@@ -94,7 +116,15 @@ export function RoomMesh({
         />
       </mesh>
 
-      {!hideCeiling && (
+      {!hideCeiling && (slopeGeo ? (
+        <mesh geometry={slopeGeo}>
+          <meshStandardMaterial
+            color={engineering ? '#FFFFFF' : design.ceiling.color}
+            roughness={engineering ? 0.95 : ceilMat.roughness}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
+      ) : (
         <mesh rotation-x={Math.PI / 2} position={[0, H, 0]}>
           <shapeGeometry args={[ceilShape]} />
           <meshStandardMaterial
@@ -103,7 +133,25 @@ export function RoomMesh({
             side={THREE.FrontSide}
           />
         </mesh>
-      )}
+      ))}
+
+      {/* the wall triangle between the flat panels and the sloping ceiling */}
+      {!hideCeiling && gables.map((g) => {
+        const wall = walls[Number(g.key.split('-')[1])]
+        const style = design.wallStyles[String(wall?.index ?? -1)]
+        const geo = new THREE.BufferGeometry()
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(g.tri.flat(), 3))
+        geo.computeVertexNormals()
+        return (
+          <mesh key={g.key} geometry={geo}>
+            <meshStandardMaterial
+              color={engineering ? '#E4EAF0' : style?.color ?? '#EDE7DD'}
+              roughness={engineering ? 0.9 : 0.9}
+              side={THREE.DoubleSide}
+            />
+          </mesh>
+        )
+      })}
 
       {panels.map((p) => {
         const style = design.wallStyles[String(p.wallIndex)]
@@ -153,10 +201,10 @@ export function RoomMesh({
       })}
 
       {(room.columns ?? []).map((c) => (
-        <mesh key={c.id} position={[c.x, H / 2, c.z]} castShadow receiveShadow>
+        <mesh key={c.id} position={[c.x, columnH(c) / 2, c.z]} castShadow receiveShadow>
           {c.round
-            ? <cylinderGeometry args={[Math.min(c.width, c.depth) / 2, Math.min(c.width, c.depth) / 2, H, 24]} />
-            : <boxGeometry args={[c.width, H, c.depth]} />}
+            ? <cylinderGeometry args={[Math.min(c.width, c.depth) / 2, Math.min(c.width, c.depth) / 2, columnH(c), 24]} />
+            : <boxGeometry args={[c.width, columnH(c), c.depth]} />}
           <meshStandardMaterial
             color={engineering ? '#DCE3EA' : design.wallStyles[String(-1)]?.color ?? '#E6DFD2'}
             roughness={engineering ? 0.9 : 0.85}

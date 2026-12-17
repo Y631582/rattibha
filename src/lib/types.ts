@@ -40,6 +40,8 @@ export interface RoomSpec {
   openings: Opening[]
   /** free-standing structural columns, floor to ceiling */
   columns?: Column[]
+  /** a ceiling that drops from one side to the other, in meters */
+  ceiling?: { slope: number; axis: 'x' | 'z' }
 }
 
 export type MaterialKind = 'fabric' | 'wood' | 'metal' | 'glass' | 'paint' | 'stone' | 'rattan' | 'marble' | 'concrete' | 'velvet'

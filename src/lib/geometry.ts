@@ -124,6 +124,19 @@ export function wallsOf(poly: Pt[]): Wall[] {
   })
 }
 
+/** The ceiling height above a point: flat, or sloping down from one side. */
+export function ceilingHeightAt(room: RoomSpec, poly: Pt[], p: Pt): number {
+  const c = room.ceiling
+  if (!c || !c.slope) return room.height
+  const b = polygonBounds(poly)
+  if (c.axis === 'z') {
+    const span = Math.max(0.01, b.maxZ - b.minZ)
+    return room.height - c.slope * ((p.z - b.minZ) / span)
+  }
+  const span = Math.max(0.01, b.maxX - b.minX)
+  return room.height - c.slope * ((p.x - b.minX) / span)
+}
+
 export interface WallPanel {
   key: string
   wallIndex: number
@@ -149,6 +162,8 @@ export function wallPanels(room: RoomSpec, poly: Pt[]): WallPanel[] {
   const panels: WallPanel[] = []
 
   for (const wall of walls) {
+    // a sloping ceiling lowers the wall it drops towards
+    const Hw = Math.min(ceilingHeightAt(room, poly, wall.a), ceilingHeightAt(room, poly, wall.b))
     const list = room.openings
       .filter((o) => o.wallIndex === wall.index)
       .slice()
@@ -177,13 +192,13 @@ export function wallPanels(room: RoomSpec, poly: Pt[]): WallPanel[] {
     for (const o of list) {
       const start = Math.min(Math.max(o.offset, 0), wall.length)
       const end = Math.min(start + o.width, wall.length)
-      place(cursor, start, 0, H, `w${wall.index}-${cursor.toFixed(2)}`)
-      const top = Math.min(o.sill + o.height, H)
+      place(cursor, start, 0, Hw, `w${wall.index}-${cursor.toFixed(2)}`)
+      const top = Math.min(o.sill + o.height, Hw)
       if (o.sill > 0.001) place(start, end, 0, o.sill, `w${wall.index}-${o.id}-below`, o.id)
-      if (top < H - 0.001) place(start, end, top, H, `w${wall.index}-${o.id}-above`, o.id)
+      if (top < Hw - 0.001) place(start, end, top, Hw, `w${wall.index}-${o.id}-above`, o.id)
       cursor = end
     }
-    place(cursor, wall.length, 0, H, `w${wall.index}-end`)
+    place(cursor, wall.length, 0, Hw, `w${wall.index}-end`)
   }
   return panels
 }
@@ -355,6 +370,34 @@ export function fmtLen(m: number): string {
 
 export function fmtArea(m2: number): string {
   return `${m2.toFixed(2)} م²`
+}
+
+/**
+ * The triangular piece of wall between the flat top of the panels and the
+ * sloping ceiling. Empty when the ceiling is flat.
+ */
+export function wallGables(room: RoomSpec, poly: Pt[]): { key: string; tri: [number, number, number][] }[] {
+  const c = room.ceiling
+  if (!c || !c.slope) return []
+  const out: { key: string; tri: [number, number, number][] }[] = []
+  for (const w of wallsOf(poly)) {
+    const h1 = ceilingHeightAt(room, poly, w.a)
+    const h2 = ceilingHeightAt(room, poly, w.b)
+    const hmin = Math.min(h1, h2)
+    if (Math.abs(h1 - h2) < 0.001) continue
+    const low = h1 < h2 ? w.a : w.b
+    const high = h1 < h2 ? w.b : w.a
+    const hiH = Math.max(h1, h2)
+    out.push({
+      key: `gable-${w.index}`,
+      tri: [
+        [low.x, hmin, low.z],
+        [high.x, hmin, high.z],
+        [high.x, hiH, high.z],
+      ],
+    })
+  }
+  return out
 }
 
 /**

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { BookmarkPlus, Check, Pencil, Plus, Ruler, Search, Trash2 } from 'lucide-react'
+import { BookmarkPlus, Camera, Check, Pencil, Plus, Ruler, Search, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Button, Card, ColorRow, EmptyState, Field, Input, Modal, NumberInput, Select } from '../components/ui'
@@ -8,6 +8,7 @@ import { IsoThumb } from '../components/IsoThumb'
 import { CATALOG, CATALOG_BY_ID, CATEGORY_LABEL, CATEGORY_ORDER, ROLE_COLORS } from '../lib/catalog'
 import { db } from '../lib/db'
 import { fmtLen, uid } from '../lib/geometry'
+import { shrinkPhoto } from '../lib/scan'
 import type { MaterialKind } from '../lib/types'
 import { t } from '../lib/i18n'
 import { useSession } from '../lib/session'
@@ -227,7 +228,9 @@ export function Library() {
                 const base = CATALOG_BY_ID[pf.baseId]
                 return (
                   <Card key={pf.id} className="flex items-center gap-3 p-3">
-                    {base ? <Piece item={{ ...base, color: pf.color, size: pf.size }} /> : <div className="h-14 w-14 rounded-xl bg-ink-100" />}
+                    {pf.photo
+                      ? <img src={pf.photo} alt={pf.name} className="h-14 w-14 rounded-xl object-cover" />
+                      : base ? <Piece item={{ ...base, color: pf.color, size: pf.size }} /> : <div className="h-14 w-14 rounded-xl bg-ink-100" />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-bold text-ink-800 dark:text-ink-50">{pf.name}</p>
                       <p className="num mt-0.5 text-[11px] text-ink-400">{fmtLen(pf.size.width)} × {fmtLen(pf.size.depth)} × {fmtLen(pf.size.height)}</p>
@@ -302,6 +305,53 @@ export function Library() {
                 ))}
               </Select>
             </Field>
+            <div className="rounded-xl border border-dashed border-ink-300 p-2.5 dark:border-ink-700">
+              <div className="flex items-center justify-between">
+                <p className="text-[12px] font-bold text-ink-700 dark:text-ink-100">صورة القطعة الحقيقية</p>
+                {custom.photo && (
+                  <button type="button" className="text-[11px] font-bold text-red-600" onClick={() => setCustom({ ...custom, photo: undefined })}>شيلها</button>
+                )}
+              </div>
+              {custom.photo ? (
+                <img src={custom.photo} alt={custom.name} className="mt-2 h-32 w-full rounded-lg object-cover" />
+              ) : (
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-400">
+                  صوّر القطعة اللي عندك عشان تفضل معروفة في مكتبتك. الصورة للتعريف بس — المقاسات اللي بتكتبها فوق هي اللي بتتحسب.
+                </p>
+              )}
+              <label className="mt-2 flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-ink-200 px-2 py-1.5 text-[11.5px] font-bold text-ink-600 dark:border-ink-700 dark:text-ink-200">
+                <Camera size={13} /> {custom.photo ? 'بدّل الصورة' : 'صوّر القطعة أو اختار صورة'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    e.currentTarget.value = ''
+                    if (!file) return
+                    const img = await new Promise<HTMLImageElement | null>((res) => {
+                      const el = new Image()
+                      const url = URL.createObjectURL(file)
+                      el.onload = () => { URL.revokeObjectURL(url); res(el) }
+                      el.onerror = () => { URL.revokeObjectURL(url); res(null) }
+                      el.src = url
+                    })
+                    if (!img) return
+                    const small = shrinkPhoto(img, 700, 0.7)
+                    setCustom((cur) => (cur ? { ...cur, photo: small, photoInReport: true } : cur))
+                  }}
+                />
+              </label>
+              <label className="mt-2 flex items-center gap-2 text-[11.5px] text-ink-600 dark:text-ink-300">
+                <input
+                  type="checkbox"
+                  checked={custom.photoInReport !== false}
+                  onChange={(e) => setCustom({ ...custom, photoInReport: e.target.checked })}
+                  disabled={!custom.photo}
+                />
+                تظهر في ملحق الصور في تقرير PDF
+              </label>
+            </div>
             <Field label="ملاحظة (اختياري)">
               <Input value={custom.note} onChange={(e) => setCustom({ ...custom, note: e.target.value })} placeholder="مثال: الدولاب اللي عندي في الأوضة" />
             </Field>

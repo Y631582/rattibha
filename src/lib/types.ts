@@ -165,5 +165,9 @@ export interface PersonalFurniture {
   color: string
   material: MaterialKind
   note: string
+  /** a photo of the real piece, kept for reference only, never used for measuring */
+  photo?: string
+  /** whether that photo goes into the exported PDF */
+  photoInReport?: boolean
   createdAt: number
 }

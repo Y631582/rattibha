@@ -27,6 +27,7 @@ export function RoomMesh({
   const { poly, panels, walls } = useRoomGeometry(room)
   const camera = useThree((s) => s.camera)
   const frameRefs = useRef<Record<string, THREE.Group | null>>({})
+  const ghostRefs = useRef<Record<string, THREE.Mesh | null>>({})
 
   // the walls are single-sided, so a wall facing away disappears. Its opening
   // frame is solid geometry and would be left hanging in the air, so it follows
@@ -40,6 +41,16 @@ export function RoomMesh({
       const pz = wall.a.z + wall.dir.z * (o.offset + o.width / 2)
       const dot = (camera.position.x - px) * wall.normal.x + (camera.position.z - pz) * wall.normal.z
       g.visible = dot > 0
+    }
+    // a wall facing away is invisible from outside, so draw a faint ghost of it:
+    // you keep seeing into the room, and a piece hanging on that wall no longer
+    // looks like it is floating in the air
+    for (const p of panels) {
+      const g = ghostRefs.current[p.key]
+      const wall = walls[p.wallIndex]
+      if (!g || !wall) continue
+      const dot = (camera.position.x - p.cx) * wall.normal.x + (camera.position.z - p.cz) * wall.normal.z
+      g.visible = dot < 0
     }
   })
 
@@ -118,6 +129,25 @@ export function RoomMesh({
               side={THREE.FrontSide}
             />
             {engineering && <Edges color="#94A3B8" threshold={20} />}
+          </mesh>
+        )
+      })}
+
+      {/* faint outline of the walls behind the camera, so the room reads as closed */}
+      {panels.map((p) => {
+        const wall = walls[p.wallIndex]
+        if (!wall) return null
+        return (
+          <mesh
+            key={`ghost-${p.key}`}
+            ref={(el) => { ghostRefs.current[p.key] = el }}
+            position={[p.cx + wall.normal.x * (p.t / 2), p.cy, p.cz + wall.normal.z * (p.t / 2)]}
+            rotation-y={p.rotY + (wall.dir.x * wall.normal.z - wall.dir.z * wall.normal.x >= 0 ? 0 : Math.PI)}
+            visible={false}
+            raycast={() => null}
+          >
+            <planeGeometry args={[p.w, p.h]} />
+            <meshBasicMaterial color={engineering ? '#8FA3B5' : '#B9AF9C'} transparent opacity={0.16} depthWrite={false} side={THREE.DoubleSide} />
           </mesh>
         )
       })}

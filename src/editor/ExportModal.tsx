@@ -1,4 +1,4 @@
-import { Check, Copy, Download, FileText, Image as ImageIcon, Loader2, Share2 } from 'lucide-react'
+import { Check, Copy, Download, FileText, Image as ImageIcon, Loader2, Share2, Sparkles } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { analyze } from '../lib/analysis'
 import { FloorPlan } from '../components/FloorPlan'
@@ -59,6 +59,9 @@ export function ExportModal({ open, onClose }: { open: boolean; onClose: () => v
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState('')
   const [note, setNote] = useState('')
+  const shot = useEditor((s) => s.shot)
+  const requestShot = useEditor((s) => s.requestShot)
+  const [pendingHd, setPendingHd] = useState(false)
 
   const result = useMemo(() => analyze(project), [project])
   const walls = useMemo(() => wallsOf(roomPolygon(project.room)), [project.room])
@@ -81,6 +84,19 @@ export function ExportModal({ open, onClose }: { open: boolean; onClose: () => v
       .catch(() => { if (alive) setNote('مش قادرين نعمل لينك المشاركة على المتصفح ده.') })
     return () => { alive = false }
   }, [open, project])
+
+  useEffect(() => {
+    if (!pendingHd || !shot) return
+    download(shot, `rattibha-room-hd-${stamp()}.png`)
+    setPendingHd(false)
+    setBusy('')
+  }, [pendingHd, shot])
+
+  const saveHd = () => {
+    setPendingHd(true)
+    setBusy('hd')
+    requestShot()
+  }
 
   const planPng = async () => {
     const svg = planRef.current?.querySelector('svg')
@@ -227,6 +243,9 @@ ${shot3d ? `<h2>الأوضة بالتصميم</h2><img class="shot" src="${shot3
           <button onClick={copyLink} className="flex flex-col items-center gap-1 rounded-xl border border-ink-200 p-2 text-[11.5px] font-bold text-ink-600 hover:bg-ink-50 dark:border-ink-700 dark:text-ink-200 dark:hover:bg-ink-800">
             {copied ? <Check size={16} className="text-emerald-600" /> : <Share2 size={16} />} {copied ? 'اتنسخ' : 'لينك مشاركة'}
           </button>
+          <button onClick={saveHd} className="flex flex-col items-center gap-1 rounded-xl border border-brand-300 bg-brand-50/60 p-2 text-[11.5px] font-bold text-brand-800 hover:bg-brand-50 dark:border-brand-700 dark:bg-brand-900/20 dark:text-brand-200">
+            {busy === 'hd' ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />} صورة HD
+          </button>
         </div>
 
         {link && (
@@ -248,7 +267,7 @@ ${shot3d ? `<h2>الأوضة بالتصميم</h2><img class="shot" src="${shot3
 
         <div className="rounded-lg border border-ink-200 p-2 text-[10.5px] leading-relaxed text-ink-400 dark:border-ink-700">
           <p className="font-bold text-ink-500 dark:text-ink-300">إيه اللي بيطلع من التصدير</p>
-          <p>صورة المخطط PNG بدقة عالية، صورة الأوضة من الكاميرا الحالية، تقرير PDF بالعربي فيه المخطط والصورة وجداول القياسات والأثاث والملاحظات، ولينك مشاركة يفتح التصميم من غير حساب.</p>
+          <p>صورة المخطط PNG بدقة عالية، صورة الأوضة من الكاميرا الحالية، صورة HD بتتحسب بمعدل بكسل أعلى (الكاميرا اللي إنت عليها دلوقتي)، تقرير PDF بالعربي فيه المخطط والصورة وجداول القياسات والأثاث والملاحظات، ولينك مشاركة يفتح التصميم من غير حساب.</p>
           <p className="mt-1">مفيش تصدير موديل 3D (GLB) لسه، والتقرير بيطلع من نافذة الطباعة في المتصفح — اختار «حفظ كـ PDF».</p>
         </div>
 

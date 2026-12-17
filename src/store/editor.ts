@@ -26,6 +26,11 @@ export interface EditorStore {
   walkFrom: string | null
   walkTo: string | null
   walkPath: WalkPath | null
+  /** bumped to ask the 3D scene for a high-quality still */
+  shotRequest: number
+  shot: string | null
+  requestShot: () => void
+  setShot: (s: string | null) => void
   setWalkFrom: (id: string | null) => void
   setWalkTo: (id: string | null) => void
   setWalkPath: (p: WalkPath | null) => void
@@ -81,6 +86,8 @@ export const useEditor = create<EditorStore>((set, get) => ({
   walkFrom: null,
   walkTo: null,
   walkPath: null,
+  shotRequest: 0,
+  shot: null,
   history: [],
   future: [],
   saveState: 'idle',
@@ -105,6 +112,8 @@ export const useEditor = create<EditorStore>((set, get) => ({
   setWalkFrom: (id) => set({ walkFrom: id, walkPath: null }),
   setWalkTo: (id) => set({ walkTo: id, walkPath: null }),
   setWalkPath: (p) => set({ walkPath: p }),
+  requestShot: () => set((s) => ({ shotRequest: s.shotRequest + 1, shot: null })),
+  setShot: (shot) => set({ shot }),
 
   beginChange: () => {
     const { project, history } = get()

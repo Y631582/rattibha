@@ -113,6 +113,39 @@ export function WallsPanel() {
 
       <div className="space-y-3 rounded-xl border border-ink-200 p-3 dark:border-ink-700">
         <div className="flex items-center justify-between">
+          <p className="text-[12.5px] font-bold text-ink-700 dark:text-ink-100">الإضاءة</p>
+          <button
+            onClick={() => { beginChange(); patchDesign({ light: undefined }) }}
+            className="text-[10.5px] font-bold text-brand-700 dark:text-brand-300"
+          >
+            القيم الافتراضية
+          </button>
+        </div>
+        <Field label={`قوة النور: ${Math.round((project.design.light?.power ?? 1) * 100)}%`}>
+          <input
+            type="range" min={30} max={180} step={5}
+            value={Math.round((project.design.light?.power ?? 1) * 100)}
+            onChange={(e) => patchDesign({ light: { power: Number(e.target.value) / 100, warmth: project.design.light?.warmth ?? 0.55 } })}
+            className="w-full accent-brand-600"
+            data-light="power"
+          />
+        </Field>
+        <Field label={`دفء النور: ${Math.round((project.design.light?.warmth ?? 0.55) * 100)}%`}>
+          <input
+            type="range" min={0} max={100} step={5}
+            value={Math.round((project.design.light?.warmth ?? 0.55) * 100)}
+            onChange={(e) => patchDesign({ light: { power: project.design.light?.power ?? 1, warmth: Number(e.target.value) / 100 } })}
+            className="w-full accent-brand-600"
+            data-light="warmth"
+          />
+        </Field>
+        <p className="text-[11px] leading-relaxed text-ink-400">
+          القوة بتغيّر شدة النور، والدفء بيودّي اللون من أبيض بارد لبرتقالي دافي. جرّب مع «ليل» في الهيدر عشان تشوف الفرق.
+        </p>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-ink-200 p-3 dark:border-ink-700">
+        <div className="flex items-center justify-between">
           <p className="text-[12.5px] font-bold text-ink-700 dark:text-ink-100">أبعاد الأوضة</p>
           <Badge tone="neutral">{project.room.width} × {project.room.depth} م</Badge>
         </div>

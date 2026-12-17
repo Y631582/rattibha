@@ -41,21 +41,57 @@ function CameraRig() {
   return null
 }
 
+const mixHex = (a: string, b: string, t: number) => {
+  const pa = parseInt(a.slice(1), 16)
+  const pb = parseInt(b.slice(1), 16)
+  const ch = (v: number, sh: number) => Math.round(((pa >> sh) & 255) * (1 - t) + ((pb >> sh) & 255) * t)
+  return `rgb(${ch(0, 16)}, ${ch(0, 8)}, ${ch(0, 0)})`
+}
+
+/** Renders the current view at a higher pixel ratio when the export panel asks. */
+function ShotGrabber() {
+  const request = useEditor((s) => s.shotRequest)
+  const setShot = useEditor((s) => s.setShot)
+  const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
+
+  useEffect(() => {
+    if (!request) return
+    const before = gl.getPixelRatio()
+    try {
+      gl.setPixelRatio(Math.min(3, Math.max(2, window.devicePixelRatio * 2)))
+      gl.render(scene, camera)
+      setShot(gl.domElement.toDataURL('image/png'))
+    } catch {
+      setShot(null)
+    } finally {
+      gl.setPixelRatio(before)
+      gl.render(scene, camera)
+    }
+  }, [request, gl, scene, camera, setShot])
+
+  return null
+}
+
 function Lights() {  const night = useEditor((s) => s.project!.design.lighting === 'night')
+  const light = useEditor((s) => s.project!.design.light)
+  const power = light?.power ?? 1
+  const warmth = light?.warmth ?? 0.55
   const engineering = useEditor((s) => s.project!.design.viewMode === 'engineering')
   const room = useEditor((s) => s.project!.room)
   const lamps = useEditor((s) => s.project!.design.furniture.filter((f) => f.category === 'lighting' && !f.hidden))
 
   return (
     <>
-      <ambientLight intensity={engineering ? 1.15 : night ? 0.22 : 0.5} />
+      <ambientLight intensity={engineering ? 1.15 : (night ? 0.22 : 0.5) * power} />
       {!engineering && (
-        <hemisphereLight args={[night ? '#243447' : '#dfe9f5', '#6b5b45', night ? 0.25 : 0.55]} />
+        <hemisphereLight args={[night ? '#243447' : mixHex('#dfe9f5', '#ffe9c9', warmth), '#6b5b45', (night ? 0.25 : 0.55) * power]} />
       )}
       <directionalLight
         position={[room.width * 0.9 + 4, 7.5, room.depth * 0.6 + 3]}
-        intensity={engineering ? 0.55 : night ? 0.12 : 2.1}
-        color={night ? '#9db4d0' : '#fff4e2'}
+        intensity={engineering ? 0.55 : (night ? 0.12 : 2.1) * power}
+        color={night ? '#9db4d0' : mixHex('#eaf2ff', '#ffcf9a', warmth)}
         castShadow={!engineering}
         shadow-mapSize={[512, 512]}
         shadow-camera-left={-12}
@@ -428,6 +464,7 @@ export function Scene() {
         <ClearanceZones />
         <MeasureTool />
         <WalkLayer />
+        <ShotGrabber />
         {!engineering && !night && (
           <ContactShadows position={[0, 0.012, 0]} opacity={0.32} scale={Math.max(project.room.width, project.room.depth) * 2.2} blur={2.4} far={3.5} resolution={512} />
         )}

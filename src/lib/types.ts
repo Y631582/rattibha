@@ -66,6 +66,8 @@ export interface DesignState {
   floor: SurfaceStyle
   ceiling: SurfaceStyle
   lighting: 'day' | 'night'
+  /** how strong the daylight is and how warm it feels */
+  light?: { power: number; warmth: number }
   viewMode: 'realistic' | 'engineering'
   /** dimension lines and labels in the 3D viewport */
   showDims?: boolean

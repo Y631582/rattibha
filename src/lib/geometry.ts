@@ -472,3 +472,47 @@ function pointSegmentDistance(p: Pt, a: Pt, b: Pt): number {
   t = Math.max(0, Math.min(1, t))
   return Math.hypot(p.x - (a.x + dx * t), p.z - (a.z + dz * t))
 }
+
+/**
+ * Keep a piece inside the room. Its rotated footprint is boxed by the
+ * axis-aligned extents of that rotation, so a box that fits inside the outline
+ * cannot let a corner poke through a wall. Rooms with a cut-out (L-shape, or a
+ * drawn polygon) pull the piece back towards the middle until it fits.
+ */
+export function clampFootprint(
+  room: RoomSpec,
+  size: { width: number; depth: number },
+  rotationY: number,
+  p: Pt,
+): Pt {
+  const poly = roomPolygon(room)
+  const b = polygonBounds(poly)
+  const c = Math.abs(Math.cos(rotationY))
+  const s = Math.abs(Math.sin(rotationY))
+  const hx = (c * size.width + s * size.depth) / 2
+  const hz = (s * size.width + c * size.depth) / 2
+  const e = 0.002
+  const fits = (x: number, z: number) => [
+    { x: x - hx + e, z: z - hz + e },
+    { x: x + hx - e, z: z - hz + e },
+    { x: x + hx - e, z: z + hz - e },
+    { x: x - hx + e, z: z + hz - e },
+  ].every((q) => pointInPolygon(q, poly))
+
+  const loX = b.minX + hx
+  const hiX = b.maxX - hx
+  const loZ = b.minZ + hz
+  const hiZ = b.maxZ - hz
+  const x = loX > hiX ? (b.minX + b.maxX) / 2 : Math.min(Math.max(p.x, loX), hiX)
+  const z = loZ > hiZ ? (b.minZ + b.maxZ) / 2 : Math.min(Math.max(p.z, loZ), hiZ)
+  if (fits(x, z)) return { x: +x.toFixed(3), z: +z.toFixed(3) }
+
+  const mid = polygonCentroid(poly)
+  for (let i = 1; i <= 60; i++) {
+    const k = i / 60
+    const tx = x + (mid.x - x) * k
+    const tz = z + (mid.z - z) * k
+    if (fits(tx, tz)) return { x: +tx.toFixed(3), z: +tz.toFixed(3) }
+  }
+  return { x: +mid.x.toFixed(3), z: +mid.z.toFixed(3) }
+}

@@ -3,7 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { CATALOG_BY_ID } from '../lib/catalog'
-import { polygonBounds, roomPolygon, wallsOf } from '../lib/geometry'
+import { clampFootprint, polygonBounds, roomPolygon, wallsOf } from '../lib/geometry'
 import type { FurnitureInstance } from '../lib/types'
 import { useEditor } from '../store/editor'
 import { FurnitureMesh } from './FurnitureMesh'
@@ -162,6 +162,20 @@ function FurnitureLayer() {
             scaleSnap={snap ? 0.05 : undefined}
             size={0.8}
             onMouseDown={beginChange}
+            onObjectChange={(e) => {
+              // the gizmo moves the piece freely, so the piece is pulled back
+              // inside the room and back onto the floor on every frame of the
+              // drag: a fast drag cannot push it through a wall, and it cannot
+              // sink below the floor.
+              const obj = (e?.target as unknown as { object?: THREE.Object3D })?.object as THREE.Group | undefined
+              if (!obj || f.mount === 'wall' || tool !== 'translate') return
+              const room = useEditor.getState().project!.room
+              const size = { width: f.size.width * obj.scale.x, depth: f.size.depth * obj.scale.z }
+              const p = clampFootprint(room, size, obj.rotation.y, { x: obj.position.x, z: obj.position.z })
+              if (Math.abs(p.x - obj.position.x) > 0.0005 || Math.abs(p.z - obj.position.z) > 0.0005 || obj.position.y !== 0) {
+                obj.position.set(p.x, 0, p.z)
+              }
+            }}
             onMouseUp={(e) => {
               const obj = (e?.target as unknown as { object?: THREE.Object3D })?.object
               const g = obj as THREE.Group | undefined
@@ -179,8 +193,10 @@ function FurnitureLayer() {
                 }
                 return
               }
+              const room = useEditor.getState().project!.room
+              const kept = clampFootprint(room, { width: f.size.width * g.scale.x, depth: f.size.depth * g.scale.z }, g.rotation.y, { x: g.position.x, z: g.position.z })
               updateFurniture(f.id, {
-                position: { x: +g.position.x.toFixed(3), y: 0, z: +g.position.z.toFixed(3) },
+                position: { x: kept.x, y: 0, z: kept.z },
                 rotationY: +g.rotation.y.toFixed(4),
                 size: {
                   width: +(f.size.width * g.scale.x).toFixed(3),

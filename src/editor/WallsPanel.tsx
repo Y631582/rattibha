@@ -1,8 +1,8 @@
-import { DoorOpen, RectangleHorizontal, Trash2 } from 'lucide-react'
+import { DoorOpen, Plus, RectangleHorizontal, Trash2 } from 'lucide-react'
 import { useMemo } from 'react'
 import { Badge, Button, ColorRow, Field, NumberInput, Select } from '../components/ui'
-import { roomPolygon, uid, wallsOf } from '../lib/geometry'
-import type { MaterialKind } from '../lib/types'
+import { polygonBounds, roomPolygon, uid, wallsOf } from '../lib/geometry'
+import type { MaterialKind, Pt } from '../lib/types'
 import { useEditor } from '../store/editor'
 
 const WALL_COLORS = ['#EDE7DD', '#F7F5F0', '#DCD2BF', '#C9B79B', '#8FA3A0', '#7C8794', '#3C4652', '#B9A88F', '#A8B8A0', '#C9A6A0']
@@ -29,7 +29,30 @@ export function WallsPanel() {
 
   const poly = useMemo(() => roomPolygon(project.room), [project.room])
   const walls = useMemo(() => wallsOf(poly), [poly])
+  const bounds = useMemo(() => polygonBounds(poly), [poly])
   const style = selectedWall != null ? project.design.wallStyles[String(selectedWall)] : undefined
+  const corners = project.room.polygon ?? []
+
+  // a polygon room is shaped corner by corner: every pair of corners is a wall
+  const setCorner = (i: number, patch: Partial<Pt>) => {
+    beginChange()
+    setRoom({ ...project.room, polygon: corners.map((p, j) => (j === i ? { ...p, ...patch } : p)) })
+  }
+
+  const addCorner = () => {
+    if (corners.length < 3) return
+    beginChange()
+    const a = corners[corners.length - 1]
+    const b = corners[0]
+    const mid = { x: +((a.x + b.x) / 2).toFixed(2), z: +((a.z + b.z) / 2).toFixed(2) }
+    setRoom({ ...project.room, polygon: [...corners, mid] })
+  }
+
+  const removeCorner = (i: number) => {
+    if (corners.length <= 3) return
+    beginChange()
+    setRoom({ ...project.room, polygon: corners.filter((_, j) => j !== i) })
+  }
 
   const addOpening = (type: 'door' | 'window') => {
     if (selectedWall == null) return
@@ -275,7 +298,46 @@ export function WallsPanel() {
           <Field label="العرض"><NumberInput value={project.room.depth} step={0.05} min={1} suffix="م" onChange={(v) => { beginChange(); setRoom({ ...project.room, depth: Math.max(1, v) }) }} /></Field>
           <Field label="الارتفاع"><NumberInput value={project.room.height} step={0.05} min={1.8} suffix="م" onChange={(v) => { beginChange(); setRoom({ ...project.room, height: Math.max(1.8, v) }) }} /></Field>
         </div>
+        {project.room.shape === 'polygon' && (
+          <p className="text-[11px] leading-relaxed text-ink-400">
+            الطول والعرض هنا للعرض بس، شكل الأوضة بيتحدد من الأركان تحت. المقاس الفعلي {Math.round((bounds.maxX - bounds.minX) * 100)} × {Math.round((bounds.maxZ - bounds.minZ) * 100)} سم.
+          </p>
+        )}
         <p className="text-[11px] leading-relaxed text-ink-400">لو صغّرت الأوضة، راجع الأثاث اللي برّه الحدود من تاب التحليل.</p>
+
+        {project.room.shape === 'polygon' && (
+          <div className="space-y-2 rounded-lg border border-dashed border-ink-200 p-2.5 dark:border-ink-700">
+            <div className="flex items-center justify-between">
+              <p className="text-[12px] font-bold text-ink-700 dark:text-ink-100">أركان الأوضة</p>
+              <Button size="sm" variant="secondary" onClick={addCorner}><Plus size={13} /> ضيف ركن</Button>
+            </div>
+            <p className="text-[11px] leading-relaxed text-ink-400">
+              النقط بالسنتيمتر من الركن الأول، وكل نقطتين ورا بعض بينهم حيطة. الترتيب بيلف على الأوضة في اتجاه واحد.
+            </p>
+            {corners.map((p, i) => (
+              <div key={i} className="flex items-end gap-1.5">
+                <div className="flex-1">
+                  <Field label={`ركن ${i + 1} · X`}>
+                    <NumberInput value={Math.round(p.x * 100)} step={5} suffix="سم" onChange={(v) => setCorner(i, { x: v / 100 })} />
+                  </Field>
+                </div>
+                <div className="flex-1">
+                  <Field label="Z">
+                    <NumberInput value={Math.round(p.z * 100)} step={5} suffix="سم" onChange={(v) => setCorner(i, { z: v / 100 })} />
+                  </Field>
+                </div>
+                <button
+                  onClick={() => removeCorner(i)}
+                  disabled={corners.length <= 3}
+                  className="mb-1 rounded-lg p-1.5 text-ink-300 transition hover:text-red-600 disabled:opacity-30"
+                  title={corners.length <= 3 ? 'الأوضة لازم يكون فيها 3 أركان على الأقل' : 'شيل الركن'}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="space-y-2 rounded-lg border border-dashed border-ink-200 p-2.5 dark:border-ink-700">
           <div className="flex items-center justify-between">

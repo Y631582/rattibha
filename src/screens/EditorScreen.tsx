@@ -432,10 +432,10 @@ export function EditorScreen() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {photos.map((p) => (
             <div key={p.id} className="overflow-hidden rounded-xl border border-ink-100 dark:border-ink-700">
-              <img src={p.dataUrl} alt={SCAN_VIEWS.find((v) => v.id === p.viewId)?.label ?? 'صورة'} className="h-32 w-full object-cover" />
+              <img src={p.dataUrl} alt={p.label ?? SCAN_VIEWS.find((v) => v.id === p.viewId)?.label ?? 'صورة'} className="h-32 w-full object-cover" />
               <div className="flex items-center justify-between px-2 py-1.5">
                 <span className="text-[11px] font-bold text-ink-600 dark:text-ink-200">
-                  {SCAN_VIEWS.find((v) => v.id === p.viewId)?.label ?? 'صورة'}
+                  {p.label ?? SCAN_VIEWS.find((v) => v.id === p.viewId)?.label ?? 'صورة'}
                 </span>
                 <span className="num text-[10px] text-ink-400">{Math.round(p.brightness)} · {Math.round(p.sharpness)}</span>
               </div>

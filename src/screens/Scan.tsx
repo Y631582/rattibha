@@ -13,6 +13,17 @@ import { uid } from '../lib/geometry'
 
 type Shot = { dataUrl: string; thumb: string; check: PhotoCheck }
 
+type OpenRow = {
+  id: string
+  type: 'door' | 'window'
+  wall: number
+  width: number
+  height: number
+  sill: number
+  /** -1 means centred on the wall */
+  offset: number
+}
+
 /** The room as it is being built, with the walls numbered in walking order. */
 function WallOrder({ room }: { room: RoomSpec }) {
   const poly = roomPolygon(room)
@@ -57,8 +68,7 @@ export function Scan() {
   const [shape, setShape] = useState<'rect' | 'lshape'>('rect')
   const [rectLens, setRectLens] = useState<number[]>([4, 4.5, 4, 4.5])
   const [lLens, setLLens] = useState<number[]>([5, 3.5, 2, 2.5, 3, 6])
-  const [door, setDoor] = useState({ wall: 0, width: 0.9, height: 2.1, offset: -1 })
-  const [win, setWin] = useState({ wall: 2, width: 1.2, height: 1.3, sill: 0.9, offset: -1 })
+  const [openingRows, setOpeningRows] = useState<OpenRow[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const inputs = useRef<Record<string, HTMLInputElement | null>>({})
@@ -75,6 +85,45 @@ export function Scan() {
   const clampOffset = (offset: number, width: number, wallIndex: number) => {
     const max = Math.max(0, (wallLens[wallIndex] ?? 4) - width)
     return Math.min(Math.max(0, offset < 0 ? max / 2 : offset), max)
+  }
+
+  const addOpening = (type: 'door' | 'window') => setOpeningRows((rows) => [
+    ...rows,
+    {
+      id: uid('op'),
+      type,
+      wall: type === 'door' ? 0 : Math.min(1, wallCount - 1),
+      width: type === 'door' ? 0.9 : 1.2,
+      height: type === 'door' ? 2.1 : 1.3,
+      sill: type === 'door' ? 0 : 0.9,
+      offset: -1,
+    },
+  ])
+  const patchOpening = (id: string, patch: Partial<OpenRow>) =>
+    setOpeningRows((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+  const removeOpening = (id: string) => setOpeningRows((rows) => rows.filter((r) => r.id !== id))
+  const offsetOf = (r: OpenRow) => clampOffset(r.offset, r.width, r.wall)
+  const clashes = useMemo(() => {
+    const bad = new Set<string>()
+    for (let i = 0; i < openingRows.length; i++) {
+      for (let j = i + 1; j < openingRows.length; j++) {
+        const a = openingRows[i]
+        const b = openingRows[j]
+        if (a.wall !== b.wall) continue
+        const a0 = offsetOf(a)
+        const b0 = offsetOf(b)
+        if (a0 < b0 + b.width && b0 < a0 + a.width) {
+          bad.add(a.id)
+          bad.add(b.id)
+        }
+      }
+    }
+    return bad
+  }, [openingRows, wallLens.join(',')])
+  const labelOf = (r: OpenRow) => {
+    const same = openingRows.filter((o) => o.type === r.type)
+    const n = same.findIndex((o) => o.id === r.id) + 1
+    return `${r.type === 'door' ? 'باب' : 'شباك'} ${n}`
   }
 
   const pick = async (viewId: string, file: File | undefined) => {
@@ -99,20 +148,16 @@ export function Scan() {
     try {
       const room = { ...built.room, openings: [] as Opening[] }
       const walls = wallsOf(roomPolygon(room))
-      if (shots.door) {
-        const wall = walls[door.wall]
-        if (wall) room.openings.push({
-          id: uid('opn'), wallIndex: door.wall, type: 'door',
-          offset: clampOffset(door.offset, door.width, door.wall),
-          width: door.width, height: door.height, sill: 0,
-        })
-      }
-      if (shots.window) {
-        const wall = walls[win.wall]
-        if (wall) room.openings.push({
-          id: uid('opn'), wallIndex: win.wall, type: 'window',
-          offset: clampOffset(win.offset, win.width, win.wall),
-          width: win.width, height: win.height, sill: win.sill,
+      for (const r of openingRows) {
+        if (!walls[r.wall]) continue
+        room.openings.push({
+          id: uid('opn'),
+          wallIndex: r.wall,
+          type: r.type,
+          offset: offsetOf(r),
+          width: r.width,
+          height: r.height,
+          sill: r.type === 'window' ? r.sill : 0,
         })
       }
       const project = newProject(user.id, name.trim() || 'أوضة ممسوحة', '', room)
@@ -121,6 +166,7 @@ export function Scan() {
         id: uid('scan'),
         projectId: project.id,
         viewId,
+        label: openingRows.find((r) => `op-${r.id}` === viewId) ? labelOf(openingRows.find((r) => `op-${r.id}` === viewId)!) : undefined,
         dataUrl: shot.thumb || shot.dataUrl,
         brightness: shot.check.brightness,
         sharpness: shot.check.sharpness,
@@ -257,79 +303,92 @@ export function Scan() {
             </Field>
           ))}
         </div>
-        {shots.door && (
-          <div className="mt-2 rounded-lg border border-ink-200 p-2 dark:border-ink-700">
-            <p className="text-[11.5px] font-bold text-ink-600 dark:text-ink-200">الباب على أنهي حيطة؟</p>
-            <div className="mt-1 grid grid-cols-3 gap-2">
-              <Field label="الحيطة">
-                <Select value={String(door.wall)} onChange={(v) => setDoor({ ...door, wall: Number(v) })}>
-                  {activeLengths.map((_, i) => (
-                    <option key={i} value={String(i)}>{`الحيطة ${i + 1}`}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="العرض"><NumberInput value={Math.round(door.width * 100)} step={5} min={60} max={200} suffix="سم" onChange={(v) => setDoor({ ...door, width: v / 100 })} /></Field>
-              <Field label="الارتفاع"><NumberInput value={Math.round(door.height * 100)} step={5} min={180} max={260} suffix="سم" onChange={(v) => setDoor({ ...door, height: v / 100 })} /></Field>
-            </div>
-            <div className="mt-2">
-              <Field label={`بعده عن أول الحيطة (الحيطة ${wallLens[door.wall]?.toFixed(2) ?? '—'} م)`}>
-                <input
-                  type="range" min={0}
-                  max={Math.round(Math.max(0, (wallLens[door.wall] ?? 4) - door.width) * 100)}
-                  step={5}
-                  value={Math.round(clampOffset(door.offset, door.width, door.wall) * 100)}
-                  onChange={(e) => setDoor({ ...door, offset: Number(e.target.value) / 100 })}
-                  className="mb-1 w-full accent-brand-600"
-                  data-scan-slider="door"
-                />
-                <NumberInput
-                  value={Math.round(clampOffset(door.offset, door.width, door.wall) * 100)}
-                  step={5} min={0} max={Math.round(Math.max(0, (wallLens[door.wall] ?? 4) - door.width) * 100)}
-                  suffix="سم"
-                  onChange={(v) => setDoor({ ...door, offset: v / 100 })}
-                />
-              </Field>
+        <div className="mt-3 border-t border-ink-100 pt-2 dark:border-ink-700">
+          <div className="flex items-center justify-between">
+            <p className="text-[12px] font-bold text-ink-600 dark:text-ink-200">الفتحات</p>
+            <div className="flex gap-1.5">
+              <Button size="sm" variant="secondary" onClick={() => addOpening('door')}>ضيف باب</Button>
+              <Button size="sm" variant="secondary" onClick={() => addOpening('window')}>ضيف شباك</Button>
             </div>
           </div>
-        )}
-        {shots.window && (
-          <div className="mt-2 rounded-lg border border-ink-200 p-2 dark:border-ink-700">
-            <p className="text-[11.5px] font-bold text-ink-600 dark:text-ink-200">الشباك على أنهي حيطة؟</p>
-            <div className="mt-1 grid grid-cols-3 gap-2">
-              <Field label="الحيطة">
-                <Select value={String(win.wall)} onChange={(v) => setWin({ ...win, wall: Number(v) })}>
-                  {activeLengths.map((_, i) => (
-                    <option key={i} value={String(i)}>{`الحيطة ${i + 1}`}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="العرض"><NumberInput value={Math.round(win.width * 100)} step={5} min={40} max={300} suffix="سم" onChange={(v) => setWin({ ...win, width: v / 100 })} /></Field>
-              <Field label="الارتفاع"><NumberInput value={Math.round(win.height * 100)} step={5} min={40} max={220} suffix="سم" onChange={(v) => setWin({ ...win, height: v / 100 })} /></Field>
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <Field label={`بعده عن أول الحيطة (${wallLens[win.wall]?.toFixed(2) ?? '—'} م)`}>
-                <input
-                  type="range" min={0}
-                  max={Math.round(Math.max(0, (wallLens[win.wall] ?? 4) - win.width) * 100)}
-                  step={5}
-                  value={Math.round(clampOffset(win.offset, win.width, win.wall) * 100)}
-                  onChange={(e) => setWin({ ...win, offset: Number(e.target.value) / 100 })}
-                  className="mb-1 w-full accent-brand-600"
-                  data-scan-slider="window"
-                />
-                <NumberInput
-                  value={Math.round(clampOffset(win.offset, win.width, win.wall) * 100)}
-                  step={5} min={0} max={Math.round(Math.max(0, (wallLens[win.wall] ?? 4) - win.width) * 100)}
-                  suffix="سم"
-                  onChange={(v) => setWin({ ...win, offset: v / 100 })}
-                />
-              </Field>
-              <Field label="ارتفاعه عن الأرض">
-                <NumberInput value={Math.round(win.sill * 100)} step={5} min={0} max={160} suffix="سم" onChange={(v) => setWin({ ...win, sill: v / 100 })} />
-              </Field>
-            </div>
+          {openingRows.length === 0 && (
+            <p className="mt-1 text-[11px] text-ink-400">مفيش فتحات. ضيف باب أو شباك، وكل واحد تقدر تصوّره وتحدد مكانه على الحيطة.</p>
+          )}
+          <div className="mt-2 space-y-2">
+            {openingRows.map((r) => {
+              const shot = shots[`op-${r.id}`]
+              const max = Math.round(Math.max(0, (wallLens[r.wall] ?? 4) - r.width) * 100)
+              return (
+                <div key={r.id} className={`rounded-lg border p-2 ${clashes.has(r.id) ? 'border-red-300 dark:border-red-800' : 'border-ink-200 dark:border-ink-700'}`}>
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-[12px] font-bold text-ink-700 dark:text-ink-100">
+                      {labelOf(r)}
+                      {clashes.has(r.id) && <span className="text-[10px] font-semibold text-red-600 dark:text-red-300">فوق فتحة تانية</span>}
+                    </span>
+                    <button onClick={() => removeOpening(r.id)} className="text-[11px] font-bold text-red-600 dark:text-red-300">شيل</button>
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-3 gap-2">
+                    <Field label="الحيطة">
+                      <Select value={String(r.wall)} onChange={(v) => patchOpening(r.id, { wall: Number(v) })}>
+                        {activeLengths.map((_, i) => (
+                          <option key={i} value={String(i)}>{`الحيطة ${i + 1}`}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label="العرض">
+                      <NumberInput value={Math.round(r.width * 100)} step={5} min={40} max={300} suffix="سم" onChange={(v) => patchOpening(r.id, { width: v / 100 })} />
+                    </Field>
+                    <Field label="الارتفاع">
+                      <NumberInput value={Math.round(r.height * 100)} step={5} min={40} max={260} suffix="سم" onChange={(v) => patchOpening(r.id, { height: v / 100 })} />
+                    </Field>
+                  </div>
+                  {r.type === 'window' && (
+                    <div className="mt-1.5">
+                      <Field label="ارتفاعه عن الأرض">
+                        <NumberInput value={Math.round(r.sill * 100)} step={5} min={0} max={160} suffix="سم" onChange={(v) => patchOpening(r.id, { sill: v / 100 })} />
+                      </Field>
+                    </div>
+                  )}
+                  <div className="mt-1.5">
+                    <Field label={`بعده عن أول الحيطة (${(wallLens[r.wall] ?? 0).toFixed(2)} م)`}>
+                      <input
+                        type="range" min={0} max={max} step={5}
+                        value={Math.round(offsetOf(r) * 100)}
+                        onChange={(e) => patchOpening(r.id, { offset: Number(e.target.value) / 100 })}
+                        className="mb-1 w-full accent-brand-600"
+                        data-scan-slider={r.id}
+                      />
+                    </Field>
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded bg-ink-100 dark:bg-ink-800">
+                      {shot ? <img src={shot.thumb} alt={labelOf(r)} className="h-full w-full object-cover" /> : null}
+                    </div>
+                    <Button size="sm" variant={shot ? 'secondary' : 'ghost'} onClick={() => inputs.current[`op-${r.id}`]?.click()}>
+                      <Camera size={13} /> {shot ? 'بدّل الصورة' : 'صوّره'}
+                    </Button>
+                    <input
+                      ref={(el) => { inputs.current[`op-${r.id}`] = el }}
+                      type="file" accept="image/*" capture="environment" className="hidden"
+                      data-scan-input={`op-${r.id}`}
+                      onChange={(e) => pick(`op-${r.id}`, e.target.files?.[0])}
+                    />
+                    {shot?.check.warnings.map((w) => (
+                      <span key={w} className="flex items-start gap-1 text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
+                        <AlertTriangle size={11} className="mt-0.5 shrink-0" /> {w}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
           </div>
-        )}
+          {clashes.size > 0 && (
+            <p className="mt-1.5 text-[11px] font-semibold text-red-600 dark:text-red-300">
+              في فتحتين واقفين فوق بعض على نفس الحيطة — حرّك واحدة منهم قبل ما تبدأ.
+            </p>
+          )}
+        </div>
         <div className="mt-2 rounded-lg bg-ink-50 px-2.5 py-2 text-[11.5px] dark:bg-ink-800">
           <span className="text-ink-500 dark:text-ink-300">الأوضة: </span>
           <span className="num font-extrabold text-ink-800 dark:text-ink-50">{built.room.width.toFixed(2)} × {built.room.depth.toFixed(2)} م</span>
@@ -358,10 +417,10 @@ export function Scan() {
       {error && <p className="mt-3 text-[12px] font-semibold text-red-600 dark:text-red-300">{error}</p>}
 
       <div className="mt-4">
-        <Button className="w-full" disabled={!wallsDone || busy === 'create'} onClick={create}>
+        <Button className="w-full" disabled={!wallsDone || busy === 'create' || clashes.size > 0} onClick={create}>
           {busy === 'create' ? t('common.loading') : wallsDone ? 'ابدأ التصميم' : `صوّر ${total - done} حيطة كمان`}
         </Button>
-        {!wallsDone && <p className="mt-1.5 text-center text-[11px] text-ink-400">لازم صور الحيوط الأربعة قبل ما نبدأ.</p>}
+        {!wallsDone && <p className="mt-1.5 text-center text-[11px] text-ink-400">لازم صورة لكل حيطة ({wallCount}) قبل ما نبدأ.</p>}
       </div>
     </div>
   )

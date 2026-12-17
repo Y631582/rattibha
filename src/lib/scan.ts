@@ -30,8 +30,6 @@ export const SCAN_VIEWS: ScanView[] = [
         ? 'آخر حيطة، وبكده تبقى لفّيت على الأوضة كلها.'
         : 'لفّ على يمينك وصوّر الحيطة اللي بعدها.',
   })),
-  { id: 'door', label: 'الباب', hint: 'صوّر الباب من بعيد شوية عشان يبان عرضه.' },
-  { id: 'window', label: 'الشباك', hint: 'صوّر الشباك من قدامه على طول.', optional: true },
   { id: 'floor', label: 'الأرضية', hint: 'صوّر الأرض من فوق شوية عشان الخامة تبان.', optional: true },
   { id: 'ceiling', label: 'السقف', hint: 'صوّر السقف من نص الأوضة.', optional: true },
 ]

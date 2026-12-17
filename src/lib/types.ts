@@ -113,8 +113,10 @@ export interface User {
 export interface ScanPhoto {
   id: string
   projectId: string
-  /** which guided view this picture answers, e.g. wall-1 or door */
+  /** which guided view this picture answers, e.g. wall-1 or op-<opening id> */
   viewId: string
+  /** what to call it in the gallery, e.g. «باب ١» */
+  label?: string
   dataUrl: string
   brightness: number
   sharpness: number

@@ -26,7 +26,7 @@ function WallOrder({ room }: { room: RoomSpec }) {
   const points = poly.map((p) => `${tx(p.x).toFixed(2)},${tz(p.z).toFixed(2)}`).join(' ')
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="h-36 w-full" role="img" aria-label="ترتيب الحيوط">
+    <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full" role="img" aria-label="ترتيب الحيوط">
       <polygon points={points} fill="#F4EFE5" stroke="#0F5A49" strokeWidth={0.05} strokeLinejoin="round" />
       {walls.map((wall) => {
         const mx = (wall.a.x + wall.b.x) / 2 + wall.normal.x * 0.32
@@ -35,9 +35,9 @@ function WallOrder({ room }: { room: RoomSpec }) {
         const sz = (wall.a.z + wall.b.z) / 2 - wall.normal.z * 0.02
         return (
           <g key={wall.index}>
-            <circle cx={tx(mx)} cy={tz(mz)} r={0.26} fill="#0F5A49" />
+            <circle cx={tx(mx)} cy={tz(mz)} r={0.34} fill="#0F5A49" />
             <text x={tx(mx)} y={tz(mz)} textAnchor="middle" dominantBaseline="central"
-              fontSize={0.3} fontWeight="700" fill="#fff" style={{ fontFamily: 'Cairo, sans-serif' }}>
+              fontSize={0.46} fontWeight="700" fill="#fff" style={{ fontFamily: 'Cairo, sans-serif' }}>
               {wall.index + 1}
             </text>
             {/* walking direction */}
@@ -231,7 +231,7 @@ export function Scan() {
           اكتب طول كل حيطة بالمتر زي ما قستها. لو الحيطة المقابلة مختلفة، بنقفل الأوضة على المتوسط ونقولك.
         </p>
         <div className="mt-2 flex items-center gap-3 rounded-lg bg-ink-50 p-2 dark:bg-ink-800">
-          <div className="w-24 shrink-0"><WallOrder room={built.room} /></div>
+          <div className="w-40 shrink-0"><WallOrder room={built.room} /></div>
           <p className="text-[11px] leading-relaxed text-ink-500 dark:text-ink-300">
             الأرقام دي هي ترتيب الحيوط وإنت بتلف حوالين الأوضة. اكتب الطول في الخانة اللي بنفس الرقم.
           </p>

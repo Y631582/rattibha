@@ -67,8 +67,8 @@ function placedAgainst(span: Span, item: FurnitureInstance, wallThickness: numbe
   const mid = span.from + span.length / 2
   const off = item.size.depth / 2 + wallThickness / 2 + 0.01
   return {
-    x: +(span.wall.a.x + span.wall.dir.x * mid - span.wall.normal.x * off).toFixed(3),
-    z: +(span.wall.a.z + span.wall.dir.z * mid - span.wall.normal.z * off).toFixed(3),
+    x: +(span.wall.a.x + span.wall.dir.x * mid + span.wall.normal.x * off).toFixed(3),
+    z: +(span.wall.a.z + span.wall.dir.z * mid + span.wall.normal.z * off).toFixed(3),
     rotationY: +span.wall.rotY.toFixed(4),
   }
 }

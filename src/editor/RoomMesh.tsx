@@ -1,5 +1,6 @@
 import { Edges } from '@react-three/drei'
-import { useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { materialProps } from '../lib/catalog'
 import { openingFrame, roomPolygon, wallPanels, wallsOf } from '../lib/geometry'
@@ -24,6 +25,23 @@ export function RoomMesh({
   hideCeiling: boolean
 }) {
   const { poly, panels, walls } = useRoomGeometry(room)
+  const camera = useThree((s) => s.camera)
+  const frameRefs = useRef<Record<string, THREE.Group | null>>({})
+
+  // the walls are single-sided, so a wall facing away disappears. Its opening
+  // frame is solid geometry and would be left hanging in the air, so it follows
+  // the same rule: visible only from the side the wall shows itself on.
+  useFrame(() => {
+    for (const o of room.openings) {
+      const g = frameRefs.current[o.id]
+      const wall = walls[o.wallIndex]
+      if (!g || !wall) continue
+      const px = wall.a.x + wall.dir.x * (o.offset + o.width / 2)
+      const pz = wall.a.z + wall.dir.z * (o.offset + o.width / 2)
+      const dot = (camera.position.x - px) * wall.normal.x + (camera.position.z - pz) * wall.normal.z
+      g.visible = dot > 0
+    }
+  })
 
   const floorShape = useMemo(() => {
     const s = new THREE.Shape()
@@ -110,7 +128,12 @@ export function RoomMesh({
         const isDoor = o.type === 'door'
         const frameColor = engineering ? '#64748B' : '#F3EFE6'
         return (
-          <group key={o.id} position={[f.cx, 0, f.cz]} rotation-y={f.rotY}>
+          <group
+            key={o.id}
+            ref={(el) => { frameRefs.current[o.id] = el }}
+            position={[f.cx, 0, f.cz]}
+            rotation-y={f.rotY}
+          >
             <mesh position={[0, f.y, 0]} castShadow>
               <boxGeometry args={[Math.max(0.05, o.width - 0.08), Math.max(0.05, o.height - 0.08), 0.035]} />
               <meshStandardMaterial

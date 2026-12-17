@@ -353,10 +353,25 @@ function WalkLayer() {
   const ok = path.width >= rules.walkway
   const color = ok ? '#0F5A49' : '#B4691F'
 
+  const ends = [path.points[0], path.points[path.points.length - 1]]
+  const pieces = [path.from, path.to].map((id) => project.design.furniture.find((f) => f.id === id))
+
   return (
     <group>
       <Line points={path.points.map((p) => [p.x, 0.06, p.z] as [number, number, number])} color={color} lineWidth={4} />
-      {[path.points[0], path.points[path.points.length - 1]].map((p, i) => (
+      {/* the route starts at a spot beside each piece, so tie it back to the piece itself */}
+      {pieces.map((f, i) => (f ? (
+        <Line
+          key={`tie-${f.id}`}
+          points={[[f.position.x, 0.06, f.position.z], [ends[i].x, 0.06, ends[i].z]]}
+          color={color}
+          lineWidth={1.6}
+          dashed
+          dashSize={0.1}
+          gapSize={0.08}
+        />
+      ) : null))}
+      {ends.map((p, i) => (
         <mesh key={i} position={[p.x, 0.065, p.z]}>
           <sphereGeometry args={[0.07, 14, 14]} />
           <meshBasicMaterial color={color} />

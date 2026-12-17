@@ -216,6 +216,11 @@ export function obbAxes(o: Obb): { u: Pt; v: Pt } {
   return { u: { x: c, z: -s }, v: { x: s, z: c } }
 }
 
+/** A column as an oriented box, so it can take part in the collision checks. */
+export function columnObb(c: { x: number; z: number; width: number; depth: number }): Obb {
+  return { cx: c.x, cz: c.z, hw: c.width / 2, hd: c.depth / 2, rot: 0 }
+}
+
 export function obbCorners(o: Obb): Pt[] {
   const { u, v } = obbAxes(o)
   const out: Pt[] = []

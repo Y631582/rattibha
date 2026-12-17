@@ -1,6 +1,6 @@
 import { CATALOG_BY_ID } from './catalog'
 import {
-  obbCorners, obbDistance, obbOverlap, pointInPolygon, polygonArea,
+  columnObb, obbCorners, obbDistance, obbOverlap, pointInPolygon, polygonArea,
   roomPolygon, wallsOf, type Obb, type Wall,
 } from './geometry'
 import type { ClearanceRules, DesignState, FurnitureInstance, Project, Pt } from './types'
@@ -49,6 +49,8 @@ export interface Analysis {
   doorBlocks: { door: string; item: string }[]
   drawerBlocks: { item: string; blocker: string }[]
   drawerWalls: string[]
+  /** pieces standing inside a structural column */
+  columnHits: { column: string; item: string }[]
   /** distance from each item's box to the nearest wall, in meters */
   wallGaps: Record<string, number>
   minGap: number
@@ -166,6 +168,14 @@ export function analyze(project: Project, design?: DesignState): Analysis {
     }
   }
 
+  const columns = project.room.columns ?? []
+  const columnHits: { column: string; item: string }[] = []
+  for (const c of columns) {
+    for (const f of items) {
+      if (obbOverlap(columnObb(c), obbOf(f))) columnHits.push({ column: c.id, item: f.id })
+    }
+  }
+
   // wall by wall: what stands on it, how much of it is used, how much is free
   const wallReadout: WallReadout[] = walls.map((w) => {
     const pieces: string[] = []
@@ -237,6 +247,13 @@ export function analyze(project: Project, design?: DesignState): Analysis {
       detail: `«${nameOf(c.a)}» و«${nameOf(c.b)}» متداخلين. لازم تفصل بينهم شوية.`,
     })
   }
+  for (const hit of columnHits) {
+    findings.push({
+      id: `col-${hit.column}-${hit.item}`, level: 'error',
+      title: 'قطعة جوه عمود',
+      detail: `«${nameOf(hit.item)}» واقف في مكان عمود في الأوضة. حرّكه بعيد عن العمود.`,
+    })
+  }
   for (const id of outside) {
     findings.push({
       id: `out-${id}`, level: 'error',
@@ -289,7 +306,7 @@ export function analyze(project: Project, design?: DesignState): Analysis {
   return {
     walls: wallReadout,
     floorArea, volume: floorArea * H, wallArea, footprint, freeArea, utilization,
-    collisions, outside, doorBlocks, drawerBlocks, drawerWalls, wallGaps,
+    collisions, outside, doorBlocks, drawerBlocks, drawerWalls, columnHits, wallGaps,
     minGap: minGap === Infinity ? 0 : minGap,
     rules, findings,
   }

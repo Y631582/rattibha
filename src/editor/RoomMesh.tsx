@@ -152,6 +152,20 @@ export function RoomMesh({
         )
       })}
 
+      {(room.columns ?? []).map((c) => (
+        <mesh key={c.id} position={[c.x, H / 2, c.z]} castShadow receiveShadow>
+          {c.round
+            ? <cylinderGeometry args={[Math.min(c.width, c.depth) / 2, Math.min(c.width, c.depth) / 2, H, 24]} />
+            : <boxGeometry args={[c.width, H, c.depth]} />}
+          <meshStandardMaterial
+            color={engineering ? '#DCE3EA' : design.wallStyles[String(-1)]?.color ?? '#E6DFD2'}
+            roughness={engineering ? 0.9 : 0.85}
+            metalness={0}
+          />
+          {engineering && <Edges color="#94A3B8" threshold={20} />}
+        </mesh>
+      ))}
+
       {room.openings.map((o) => {
         const f = openingFrame(room, poly, o)
         if (!f) return null

@@ -61,6 +61,11 @@ export function FloorPlan({
           />
         )
       })}
+      {(room.columns ?? []).map((c) => (
+        c.round
+          ? <circle key={c.id} cx={tx(c.x)} cy={tz(c.z)} r={Math.min(c.width, c.depth) / 2} fill={stroke} fillOpacity={0.5} />
+          : <rect key={c.id} x={tx(c.x) - c.width / 2} y={tz(c.z) - c.depth / 2} width={c.width} height={c.depth} fill={stroke} fillOpacity={0.5} />
+      ))}
       {room.openings.map((o) => {
         // door / window marks on the wall they belong to
         const p1 = poly[o.wallIndex]

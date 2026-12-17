@@ -16,6 +16,16 @@ export interface Opening {
   sill: number
 }
 
+export interface Column {
+  id: string
+  /** centre, in room coordinates */
+  x: number
+  z: number
+  width: number
+  depth: number
+  round?: boolean
+}
+
 export interface RoomSpec {
   shape: RoomShape
   /** meters, along X */
@@ -28,6 +38,8 @@ export interface RoomSpec {
   polygon: Pt[]
   wallThickness: number
   openings: Opening[]
+  /** free-standing structural columns, floor to ceiling */
+  columns?: Column[]
 }
 
 export type MaterialKind = 'fabric' | 'wood' | 'metal' | 'glass' | 'paint' | 'stone' | 'rattan' | 'marble' | 'concrete' | 'velvet'

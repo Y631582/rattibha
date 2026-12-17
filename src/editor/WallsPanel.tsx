@@ -111,6 +111,65 @@ export function WallsPanel() {
         </Field>
       </div>
 
+      <div className="space-y-2 rounded-xl border border-ink-200 p-3 dark:border-ink-700">
+        <div className="flex items-center justify-between">
+          <p className="text-[12.5px] font-bold text-ink-700 dark:text-ink-100">أعمدة</p>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              beginChange()
+              setRoom({
+                ...project.room,
+                columns: [...(project.room.columns ?? []), { id: uid('col'), x: 0, z: 0, width: 0.3, depth: 0.3, round: false }],
+              })
+            }}
+          >
+            ضيف عمود
+          </Button>
+        </div>
+        {(project.room.columns ?? []).length === 0 && (
+          <p className="text-[11px] leading-relaxed text-ink-400">مفيش أعمدة. لو في عمود في نص الأوضة، ضيفه هنا عشان يتحسب في المساحات والمرور.</p>
+        )}
+        <div className="space-y-2">
+          {(project.room.columns ?? []).map((c, i) => (
+            <div key={c.id} className="rounded-lg border border-ink-200 p-2 dark:border-ink-700">
+              <div className="flex items-center justify-between">
+                <span className="text-[11.5px] font-bold text-ink-600 dark:text-ink-200">عمود {i + 1}</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => { beginChange(); setRoom({ ...project.room, columns: (project.room.columns ?? []).map((x) => x.id === c.id ? { ...x, round: !x.round } : x) }) }}
+                    className="rounded-md px-1.5 py-0.5 text-[10px] font-bold text-ink-500 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800"
+                  >
+                    {c.round ? 'دائري' : 'مربع'}
+                  </button>
+                  <button
+                    onClick={() => { beginChange(); setRoom({ ...project.room, columns: (project.room.columns ?? []).filter((x) => x.id !== c.id) }) }}
+                    className="text-ink-300 hover:text-red-600"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+              <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                <Field label="الموضع X">
+                  <NumberInput value={Math.round(c.x * 100)} step={5} suffix="سم" onChange={(v) => { setRoom({ ...project.room, columns: (project.room.columns ?? []).map((x) => x.id === c.id ? { ...x, x: v / 100 } : x) }) }} />
+                </Field>
+                <Field label="الموضع Z">
+                  <NumberInput value={Math.round(c.z * 100)} step={5} suffix="سم" onChange={(v) => { setRoom({ ...project.room, columns: (project.room.columns ?? []).map((x) => x.id === c.id ? { ...x, z: v / 100 } : x) }) }} />
+                </Field>
+                <Field label="العرض">
+                  <NumberInput value={Math.round(c.width * 100)} step={5} min={10} suffix="سم" onChange={(v) => { setRoom({ ...project.room, columns: (project.room.columns ?? []).map((x) => x.id === c.id ? { ...x, width: Math.max(0.1, v / 100) } : x) }) }} />
+                </Field>
+                <Field label="العمق">
+                  <NumberInput value={Math.round(c.depth * 100)} step={5} min={10} suffix="سم" onChange={(v) => { setRoom({ ...project.room, columns: (project.room.columns ?? []).map((x) => x.id === c.id ? { ...x, depth: Math.max(0.1, v / 100) } : x) }) }} />
+                </Field>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="space-y-3 rounded-xl border border-ink-200 p-3 dark:border-ink-700">
         <div className="flex items-center justify-between">
           <p className="text-[12.5px] font-bold text-ink-700 dark:text-ink-100">الإضاءة</p>

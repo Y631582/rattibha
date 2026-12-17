@@ -73,6 +73,14 @@ export function walkingPath(project: Project, fromId: string, toId: string): Wal
     segs.push(p.x, p.z, q.x, q.z)
   }
   const boxes = items.map((f) => obbCorners(obbOf(f)))
+  for (const c of project.room.columns ?? []) {
+    boxes.push([
+      { x: c.x - c.width / 2, z: c.z - c.depth / 2 },
+      { x: c.x + c.width / 2, z: c.z - c.depth / 2 },
+      { x: c.x + c.width / 2, z: c.z + c.depth / 2 },
+      { x: c.x - c.width / 2, z: c.z + c.depth / 2 },
+    ])
+  }
   for (const c of boxes) {
     for (let i = 0; i < 4; i++) {
       const p = c[i]

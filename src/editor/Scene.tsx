@@ -1,6 +1,6 @@
 import { ContactShadows, Edges, Grid, Html, Line, OrbitControls, OrthographicCamera, PerspectiveCamera, TransformControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { CATALOG_BY_ID } from '../lib/catalog'
 import { polygonBounds, roomPolygon, wallsOf } from '../lib/geometry'
@@ -263,6 +263,105 @@ function MeasureLayer() {
   )
 }
 
+
+/** Door swing and drawer clearance drawn for every piece, in engineering mode. */
+function ClearanceZones() {
+  const project = useEditor((s) => s.project)!
+  const engineering = useEditor((s) => s.project!.design.viewMode === 'engineering')
+  const design = project.design
+  if (!engineering) return null
+  const rules = { walkway: 0.6, door: 0.9, drawer: 0.55, ...(design.rules ?? {}) }
+  const poly = roomPolygon(project.room)
+  const walls = wallsOf(poly)
+
+  return (
+    <group>
+      {project.room.openings.filter((o) => o.type === 'door').map((o) => {
+        const wall = walls[o.wallIndex]
+        if (!wall) return null
+        const mid = o.offset + o.width / 2
+        return (
+          <mesh
+            key={`dz-${o.id}`}
+            position={[wall.a.x + wall.dir.x * mid + wall.normal.x * (rules.door / 2), 0.012, wall.a.z + wall.dir.z * mid + wall.normal.z * (rules.door / 2)]}
+            rotation-x={-Math.PI / 2}
+            rotation-z={-wall.rotY}
+          >
+            <planeGeometry args={[o.width, rules.door]} />
+            <meshBasicMaterial color="#3B82F6" transparent opacity={0.16} depthWrite={false} />
+          </mesh>
+        )
+      })}
+      {design.furniture.filter((f) => !f.hidden && CATALOG_BY_ID[f.catalogId]?.drawers).map((f) => (
+        <mesh
+          key={`dw-${f.id}`}
+          position={[f.position.x - Math.sin(f.rotationY) * (f.size.depth / 2 + rules.drawer / 2), 0.014,
+            f.position.z - Math.cos(f.rotationY) * (f.size.depth / 2 + rules.drawer / 2)]}
+          rotation-x={-Math.PI / 2}
+          rotation-z={f.rotationY}
+        >
+          <planeGeometry args={[f.size.width, rules.drawer]} />
+          <meshBasicMaterial color="#C08F2F" transparent opacity={0.16} depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** Two clicks on the floor, one distance. Nothing is stored in the project. */
+function MeasureTool() {
+  const active = useEditor((s) => s.measure)
+  const room = useEditor((s) => s.project!.room)
+  const [a, setA] = useState<[number, number] | null>(null)
+  const [b, setB] = useState<[number, number] | null>(null)
+
+  useEffect(() => {
+    if (!active) { setA(null); setB(null) }
+  }, [active])
+
+  if (!active) return null
+  const bounds = polygonBounds(roomPolygon(room))
+  const dist = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0
+
+  return (
+    <group>
+      <mesh
+        rotation-x={-Math.PI / 2}
+        position={[0, 0.011, 0]}
+        onClick={(e) => {
+          e.stopPropagation()
+          const p = e.point
+          if (!a || b) { setA([p.x, p.z]); setB(null) } else setB([p.x, p.z])
+        }}
+      >
+        <planeGeometry args={[bounds.maxX - bounds.minX + 2, bounds.maxZ - bounds.minZ + 2]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
+      {a && (
+        <mesh position={[a[0], 0.04, a[1]]}>
+          <sphereGeometry args={[0.045, 12, 12]} />
+          <meshBasicMaterial color="#C08F2F" />
+        </mesh>
+      )}
+      {a && b && (
+        <>
+          <Line points={[[a[0], 0.04, a[1]], [b[0], 0.04, b[1]]]} color="#C08F2F" lineWidth={2.5} />
+          <mesh position={[b[0], 0.04, b[1]]}>
+            <sphereGeometry args={[0.045, 12, 12]} />
+            <meshBasicMaterial color="#C08F2F" />
+          </mesh>
+          <Html center distanceFactor={8} zIndexRange={[1, 0]} position={[(a[0] + b[0]) / 2, 0.12, (a[1] + b[1]) / 2]} style={{ pointerEvents: 'none' }}>
+            <span style={{ background: '#C08F2F', color: '#1A222D', fontSize: 11, fontWeight: 800, padding: '1px 6px', borderRadius: 6, whiteSpace: 'nowrap', fontFamily: 'Cairo, sans-serif' }}>
+              <Unit value={dist < 1 ? String(Math.round(dist * 100)) : dist.toFixed(2)} unit={dist < 1 ? 'سم' : 'متر'} />
+            </span>
+          </Html>
+        </>
+      )}
+    </group>
+  )
+}
+
 export function Scene() {
   const project = useEditor((s) => s.project)
   const ortho = useEditor((s) => s.ortho)
@@ -302,6 +401,8 @@ export function Scene() {
         />
         <FurnitureLayer />
         <MeasureLayer />
+        <ClearanceZones />
+        <MeasureTool />
         {!engineering && !night && (
           <ContactShadows position={[0, 0.012, 0]} opacity={0.32} scale={Math.max(project.room.width, project.room.depth) * 2.2} blur={2.4} far={3.5} resolution={512} />
         )}

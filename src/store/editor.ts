@@ -18,6 +18,7 @@ export interface EditorStore {
   view: ViewName
   ortho: boolean
   compare: boolean
+  measure: boolean
   history: DesignState[]
   future: DesignState[]
   saveState: SaveState
@@ -32,6 +33,7 @@ export interface EditorStore {
   setView: (v: ViewName) => void
   setOrtho: (v: boolean) => void
   setCompare: (v: boolean) => void
+  setMeasure: (v: boolean) => void
   beginChange: () => void
   patchDesign: (patch: Partial<DesignState>) => void
   addFurniture: (catalogId: string, at?: { x: number; z: number }) => void
@@ -59,6 +61,7 @@ export const useEditor = create<EditorStore>((set, get) => ({
   view: 'iso',
   ortho: false,
   compare: false,
+  measure: false,
   history: [],
   future: [],
   saveState: 'idle',
@@ -77,6 +80,7 @@ export const useEditor = create<EditorStore>((set, get) => ({
   setView: (view) => set({ view }),
   setOrtho: (ortho) => set({ ortho }),
   setCompare: (compare) => set({ compare }),
+  setMeasure: (measure) => set({ measure }),
 
   beginChange: () => {
     const { project, history } = get()

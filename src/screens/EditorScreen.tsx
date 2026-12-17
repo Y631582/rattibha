@@ -112,6 +112,8 @@ export function EditorScreen() {
   const panel = useEditor((s) => s.panel)
   const setPanel = useEditor((s) => s.setPanel)
   const snap = useEditor((s) => s.snap)
+  const measure = useEditor((s) => s.measure)
+  const setMeasure = useEditor((s) => s.setMeasure)
   const toggleSnap = useEditor((s) => s.toggleSnap)
   const undo = useEditor((s) => s.undo)
   const redo = useEditor((s) => s.redo)
@@ -287,6 +289,13 @@ export function EditorScreen() {
               title={t('editor.snap')}
             >
               <Grid3x3 size={13} /> 5 سم
+            </button>
+            <button
+              onClick={() => setMeasure(!measure)}
+              className={clsx('flex items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-bold transition', measure ? 'bg-brass-400 text-ink-900' : 'text-ink-500 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-700')}
+              title="قيس مسافة بين نقطتين"
+            >
+              <ArrowLeftRight size={13} /> مسافة
             </button>
             <button
               onClick={() => useEditor.getState().patchDesign({ showDims: !project.design.showDims })}

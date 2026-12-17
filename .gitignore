@@ -7,3 +7,4 @@ scripts/shot*.py
 
 *.tsbuildinfo
 scripts/
+dist-app/

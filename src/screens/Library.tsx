@@ -3,6 +3,8 @@ import { BookmarkPlus, Check, Pencil, Plus, Ruler, Search, Trash2 } from 'lucide
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Button, Card, ColorRow, EmptyState, Field, Input, Modal, NumberInput, Select } from '../components/ui'
+import { FurniturePreview } from '../components/FurniturePreview'
+import { IsoThumb } from '../components/IsoThumb'
 import { CATALOG, CATALOG_BY_ID, CATEGORY_LABEL, CATEGORY_ORDER, ROLE_COLORS } from '../lib/catalog'
 import { db } from '../lib/db'
 import { fmtLen, uid } from '../lib/geometry'
@@ -12,25 +14,11 @@ import { useSession } from '../lib/session'
 import type { FurnitureCategory, PersonalFurniture, Project } from '../lib/types'
 import type { CatalogItem } from '../lib/catalog'
 
-function Swatch({ item, size = 56 }: { item: CatalogItem; size?: number }) {
-  const w = item.size.width
-  const d = item.size.depth
-  const scale = (size - 12) / Math.max(w, d)
+function Piece({ item, size = 64 }: { item: CatalogItem; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-      <rect x="0" y="0" width={size} height={size} rx="10" fill="#F5F1E9" />
-      <rect
-        x={(size - w * scale) / 2}
-        y={(size - d * scale) / 2}
-        width={w * scale}
-        height={d * scale}
-        rx="3"
-        fill={item.color}
-        stroke={ROLE_COLORS.wood}
-        strokeOpacity="0.35"
-        strokeWidth="1"
-      />
-    </svg>
+    <div className="flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[#F5F1E8] to-[#E9E2D3] dark:from-ink-700 dark:to-ink-800" style={{ width: size, height: size }}>
+      <IsoThumb item={{ catalogId: item.id, color: item.color, size: item.size }} size={size - 10} />
+    </div>
   )
 }
 
@@ -43,6 +31,7 @@ export function Library() {
   const [projects, setProjects] = useState<Project[]>([])
   const [personal, setPersonal] = useState<PersonalFurniture[]>([])
   const [target, setTarget] = useState<CatalogItem | null>(null)
+  const [preview, setPreview] = useState<CatalogItem | null>(null)
   const [projectId, setProjectId] = useState('')
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [custom, setCustom] = useState<PersonalFurniture | null>(null)
@@ -191,8 +180,8 @@ export function Library() {
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {list.map((item) => (
-              <Card key={item.id} className="flex items-center gap-3 p-3">
-                <Swatch item={item} />
+              <Card key={item.id} className="flex cursor-pointer items-center gap-3 p-3 transition hover:shadow-lift" onClick={() => setPreview(item)}>
+                <Piece item={item} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px] font-bold text-ink-800 dark:text-ink-50">{item.name}</p>
                   <p className="num mt-0.5 text-[11px] text-ink-400">
@@ -201,8 +190,8 @@ export function Library() {
                   <p className="mt-0.5 text-[10.5px] text-ink-400">{CATEGORY_LABEL[item.category]}</p>
                 </div>
                 <div className="flex flex-col gap-1">
-                  <Button size="sm" onClick={() => { setTarget(item); setTab('catalog') }} disabled={!projectId}><Plus size={13} /></Button>
-                  <Button size="sm" variant="ghost" onClick={() => void savePersonal(item)} title={t('library.savePersonal')}>
+                  <Button size="sm" onClick={(e) => { e.stopPropagation(); setTarget(item); setTab('catalog') }} disabled={!projectId}><Plus size={13} /></Button>
+                  <Button size="sm" variant="ghost" onClick={(e) => { e.stopPropagation(); void savePersonal(item) }} title={t('library.savePersonal')}>
                     {savedFlash === item.id ? <Check size={13} className="text-emerald-600" /> : <BookmarkPlus size={13} />}
                   </Button>
                 </div>
@@ -227,7 +216,7 @@ export function Library() {
                 const base = CATALOG_BY_ID[pf.baseId]
                 return (
                   <Card key={pf.id} className="flex items-center gap-3 p-3">
-                    {base ? <Swatch item={{ ...base, color: pf.color }} /> : <div className="h-14 w-14 rounded-xl bg-ink-100" />}
+                    {base ? <Piece item={{ ...base, color: pf.color, size: pf.size }} /> : <div className="h-14 w-14 rounded-xl bg-ink-100" />}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13.5px] font-bold text-ink-800 dark:text-ink-50">{pf.name}</p>
                       <p className="num mt-0.5 text-[11px] text-ink-400">{fmtLen(pf.size.width)} × {fmtLen(pf.size.depth)} × {fmtLen(pf.size.height)}</p>
@@ -245,6 +234,15 @@ export function Library() {
           )}
         </div>
       )}
+
+      <FurniturePreview
+        item={preview}
+        open={!!preview}
+        onClose={() => setPreview(null)}
+        canAdd={!!projectId}
+        onAdd={(it) => { setPreview(null); setTarget(it) }}
+        onSave={(it) => { void savePersonal(it); setPreview(null) }}
+      />
 
       <Modal
         open={!!custom}

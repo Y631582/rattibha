@@ -51,8 +51,8 @@ export function IconButton({
   )
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={clsx('surface rounded-2xl', className)}>{children}</div>
+export function Card({ className, children, onClick }: { className?: string; children: ReactNode; onClick?: () => void }) {
+  return <div className={clsx('surface rounded-2xl', className)} onClick={onClick}>{children}</div>
 }
 
 export function Field({

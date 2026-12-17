@@ -13,6 +13,7 @@ export interface EditorStore {
   project: Project | null
   selectedId: string | null
   selectedWall: number | null
+  selectedColumn: string | null
   tool: Tool
   panel: PanelKind
   snap: boolean
@@ -43,6 +44,7 @@ export interface EditorStore {
   close: () => void
   select: (id: string | null) => void
   selectWall: (index: number | null) => void
+  selectColumn: (id: string | null) => void
   setTool: (t: Tool) => void
   setPanel: (p: PanelKind) => void
   toggleSnap: () => void
@@ -74,6 +76,7 @@ export const useEditor = create<EditorStore>((set, get) => ({
   project: null,
   selectedId: null,
   selectedWall: null,
+  selectedColumn: null,
   tool: 'translate',
   panel: 'add',
   snap: true,
@@ -94,13 +97,14 @@ export const useEditor = create<EditorStore>((set, get) => ({
   lastSavedAt: null,
 
   load: (p) => set({
-    project: p, selectedId: null, selectedWall: null, history: [], future: [],
+    project: p, selectedId: null, selectedWall: null, selectedColumn: null, history: [], future: [],
     saveState: 'saved', lastSavedAt: p.updatedAt, compare: false, tool: 'translate', panel: 'add',
     walkFrom: null, walkTo: null, walkPath: null,
   }),
   close: () => set({ project: null, selectedId: null, history: [], future: [] }),
-  select: (id) => set({ selectedId: id, selectedWall: null }),
-  selectWall: (index) => set({ selectedWall: index, selectedId: null }),
+  select: (id) => set({ selectedId: id, selectedWall: null, selectedColumn: null }),
+  selectWall: (index) => set({ selectedWall: index, selectedId: null, selectedColumn: null }),
+  selectColumn: (id) => set({ selectedColumn: id, selectedId: null, selectedWall: null }),
   setTool: (tool) => set({ tool }),
   setPanel: (panel) => set((s) => ({ panel: s.panel === panel ? 'none' : panel })),
   toggleSnap: () => set((s) => ({ snap: !s.snap })),

@@ -1,9 +1,9 @@
-import { Edges } from '@react-three/drei'
+import { Edges, TransformControls } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { materialProps } from '../lib/catalog'
-import { ceilingHeightAt, openingFrame, recessFrame, roomPolygon, wallGables, wallPanels, wallsOf } from '../lib/geometry'
+import { ceilingHeightAt, openingFrame, pointInPolygon, recessFrame, roomPolygon, wallGables, wallPanels, wallsOf } from '../lib/geometry'
 import type { DesignState, RoomSpec } from '../lib/types'
 import { useEditor } from '../store/editor'
 
@@ -26,6 +26,8 @@ export function RoomMesh({
 }) {
   const { poly, panels, walls } = useRoomGeometry(room)
   const camera = useThree((s) => s.camera)
+  const selectedColumn = useEditor((s) => s.selectedColumn)
+  const tool = useEditor((s) => s.tool)
   const frameRefs = useRef<Record<string, THREE.Group | null>>({})
   const ghostRefs = useRef<Record<string, THREE.Mesh | null>>({})
   const nicheRefs = useRef<Record<string, THREE.Group | null>>({})
@@ -211,19 +213,53 @@ export function RoomMesh({
         )
       })}
 
-      {(room.columns ?? []).map((c) => (
-        <mesh key={c.id} position={[c.x, columnH(c) / 2, c.z]} castShadow receiveShadow>
-          {c.round
-            ? <cylinderGeometry args={[Math.min(c.width, c.depth) / 2, Math.min(c.width, c.depth) / 2, columnH(c), 24]} />
-            : <boxGeometry args={[c.width, columnH(c), c.depth]} />}
-          <meshStandardMaterial
-            color={engineering ? '#DCE3EA' : design.wallStyles[String(-1)]?.color ?? '#E6DFD2'}
-            roughness={engineering ? 0.9 : 0.85}
-            metalness={0}
-          />
-          {engineering && <Edges color="#94A3B8" threshold={20} />}
-        </mesh>
-      ))}
+      {(room.columns ?? []).map((c) => {
+        const body = (
+          <mesh
+            key={c.id}
+            position={[c.x, columnH(c) / 2, c.z]}
+            castShadow
+            receiveShadow
+            onClick={(e) => { e.stopPropagation(); useEditor.getState().selectColumn(c.id) }}
+          >
+            {c.round
+              ? <cylinderGeometry args={[Math.min(c.width, c.depth) / 2, Math.min(c.width, c.depth) / 2, columnH(c), 24]} />
+              : <boxGeometry args={[c.width, columnH(c), c.depth]} />}
+            <meshStandardMaterial
+              color={engineering ? '#DCE3EA' : design.wallStyles[String(-1)]?.color ?? '#E6DFD2'}
+              roughness={engineering ? 0.9 : 0.85}
+              metalness={0}
+            />
+            {engineering && <Edges color="#94A3B8" threshold={20} />}
+          </mesh>
+        )
+        // click a column and drag it on the floor; it is dropped where it lands
+        if (selectedColumn !== c.id || tool === 'select') return body
+        return (
+          <TransformControls
+            key={`tcc-${c.id}`}
+            mode="translate"
+            translationSnap={0.05}
+            size={0.7}
+            onMouseDown={() => useEditor.getState().beginChange()}
+            onMouseUp={(e) => {
+              const obj = (e?.target as unknown as { object?: THREE.Object3D })?.object
+              const m = obj as THREE.Mesh | undefined
+              if (!m) return
+              const st = useEditor.getState()
+              const rm = st.project!.room
+              const nx = +m.position.x.toFixed(3)
+              const nz = +m.position.z.toFixed(3)
+              if (pointInPolygon({ x: nx, z: nz }, roomPolygon(rm))) {
+                st.setRoom({ ...rm, columns: (rm.columns ?? []).map((k) => k.id === c.id ? { ...k, x: nx, z: nz } : k) })
+              }
+              m.position.set(c.x, columnH(c) / 2, c.z)
+            }}
+          >
+            {body}
+          </TransformControls>
+        )
+      })}
 
       {(room.recesses ?? []).map((r) => {
         const f = recessFrame(room, poly, r)

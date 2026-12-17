@@ -1,5 +1,5 @@
 import { CATALOG_BY_ID } from '../lib/catalog'
-import { polygonBounds, roomPolygon } from '../lib/geometry'
+import { polygonBounds, polygonCentroid, roomPolygon } from '../lib/geometry'
 import type { DesignState, RoomSpec } from '../lib/types'
 
 /** A real floor plan drawn from the same geometry the 3D scene uses. */
@@ -66,6 +66,38 @@ export function FloorPlan({
           ? <circle key={c.id} cx={tx(c.x)} cy={tz(c.z)} r={Math.min(c.width, c.depth) / 2} fill={stroke} fillOpacity={0.5} />
           : <rect key={c.id} x={tx(c.x) - c.width / 2} y={tz(c.z) - c.depth / 2} width={c.width} height={c.depth} fill={stroke} fillOpacity={0.5} />
       ))}
+      {(room.recesses ?? []).map((r) => {
+        // a niche reads as a shallow pocket behind the wall line
+        const p1 = poly[r.wallIndex]
+        const p2 = poly[(r.wallIndex + 1) % poly.length]
+        if (!p1 || !p2) return null
+        const dx = p2.x - p1.x
+        const dz = p2.z - p1.z
+        const len = Math.hypot(dx, dz) || 1
+        const ux = dx / len
+        const uz = dz / len
+        const c = polygonCentroid(poly)
+        let nx = -uz
+        let nz = ux
+        const mx = (p1.x + p2.x) / 2
+        const mz = (p1.z + p2.z) / 2
+        if ((c.x - mx) * nx + (c.z - mz) * nz < 0) { nx = -nx; nz = -nz }
+        const a1 = { x: p1.x + ux * r.offset, z: p1.z + uz * r.offset }
+        const a2 = { x: p1.x + ux * (r.offset + r.width), z: p1.z + uz * (r.offset + r.width) }
+        const b1 = { x: a1.x - nx * r.depth, z: a1.z - nz * r.depth }
+        const b2 = { x: a2.x - nx * r.depth, z: a2.z - nz * r.depth }
+        const pts = `${tx(a1.x)},${tz(a1.z)} ${tx(a2.x)},${tz(a2.z)} ${tx(b2.x)},${tz(b2.z)} ${tx(b1.x)},${tz(b1.z)}`
+        return (
+          <polygon
+            key={r.id}
+            points={pts}
+            fill="#FFFFFF"
+            stroke={stroke}
+            strokeWidth={0.03}
+            strokeDasharray="0.07 0.05"
+          />
+        )
+      })}
       {room.openings.map((o) => {
         // door / window marks on the wall they belong to
         const p1 = poly[o.wallIndex]

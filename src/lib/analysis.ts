@@ -171,7 +171,15 @@ export function analyze(project: Project, design?: DesignState): Analysis {
     const cat = CATALOG_BY_ID[f.catalogId]
     if (!cat?.drawers) continue
     const zone = drawerZone(f, rules.drawer)
-    const corners = obbCorners(zone)
+    // same 2 mm inset as the footprint test: a drawer zone whose far edge runs
+    // exactly along a wall is not blocked by that wall
+    const corners = obbCorners(zone).map((c) => {
+      const dx = c.x - zone.cx
+      const dz = c.z - zone.cz
+      const len = Math.hypot(dx, dz) || 1
+      const k = Math.max(0, (len - 0.002) / len)
+      return { x: zone.cx + dx * k, z: zone.cz + dz * k }
+    })
     if (corners.some((c) => !pointInPolygon(c, poly))) drawerWalls.push(f.id)
     for (const g of items) {
       if (g.id === f.id) continue
@@ -270,6 +278,19 @@ export function analyze(project: Project, design?: DesignState): Analysis {
     }
   }
 
+  // a chair tucked at a desk is one working spot, not a blocked walkway, so the
+  // walkway rule measures the gaps between everything else
+  let walkGap = Infinity
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i]
+      const b = items[j]
+      const chairDesk = (a.catalogId === 'chair' && b.catalogId === 'desk') || (a.catalogId === 'desk' && b.catalogId === 'chair')
+      if (chairDesk) continue
+      walkGap = Math.min(walkGap, obbDistance(obbOf(a), obbOf(b)))
+    }
+  }
+
   const nameOf = (id: string) => d.furniture.find((f) => f.id === id)?.name ?? 'قطعة'
   const findings: Finding[] = [...recessWarnings]
 
@@ -315,11 +336,11 @@ export function analyze(project: Project, design?: DesignState): Analysis {
       detail: `«${nameOf(id)}» قريب جدًا من الحيطة، ومحتاج ${Math.round(rules.drawer * 100)} سم قدامه عشان يفتح.`,
     })
   }
-  if (items.length > 1 && minGap < rules.walkway && minGap < Infinity) {
+  if (items.length > 1 && walkGap < rules.walkway && walkGap < Infinity) {
     findings.push({
       id: 'walk', level: 'warn',
       title: 'مساحة المرور ضيقة',
-      detail: `أقرب مسافة بين قطعتين ${Math.round(minGap * 100)} سم، والقاعدة بتاعتك ${Math.round(rules.walkway * 100)} سم.`,
+      detail: `أقرب مسافة للحركة بين قطعتين ${Math.round(walkGap * 100)} سم، والقاعدة بتاعتك ${Math.round(rules.walkway * 100)} سم.`,
     })
   }
   if (utilization > 65) {

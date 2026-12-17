@@ -63,13 +63,13 @@ function freeSpans(project: Project): Span[] {
 }
 
 /** Put a piece flat against a wall, inside a measured free span. */
-function placedAgainst(span: Span, item: FurnitureInstance, wallThickness: number): { x: number; z: number; rotationY: number } {
+function placedAgainst(span: Span, item: FurnitureInstance, wallThickness: number, turn = 0): { x: number; z: number; rotationY: number } {
   const mid = span.from + span.length / 2
   const off = item.size.depth / 2 + wallThickness / 2 + 0.01
   return {
     x: +(span.wall.a.x + span.wall.dir.x * mid + span.wall.normal.x * off).toFixed(3),
     z: +(span.wall.a.z + span.wall.dir.z * mid + span.wall.normal.z * off).toFixed(3),
-    rotationY: +span.wall.rotY.toFixed(4),
+    rotationY: +(span.wall.rotY + turn).toFixed(4),
   }
 }
 
@@ -86,23 +86,29 @@ export function buildSuggestions(project: Project, result?: Analysis): Suggestio
     item: FurnitureInstance, reason: string, extra: string[], title: string, id: string,
   ): Suggestion | null => {
     // only offer a spot the engine agrees is no worse: no new error after the move
-    const ok = spans.filter((s) => s.length >= item.size.width + 0.1).find((s) => {
-      const spot = placedAgainst(s, item, project.room.wallThickness)
-      const moved = project.design.furniture.map((f) => f.id === item.id
-        ? { ...f, position: { ...f.position, x: spot.x, z: spot.z }, rotationY: spot.rotationY }
-        : f)
-      const after = analyze({ ...project, design: { ...project.design, furniture: moved } })
-      const bad =
-        after.outside.includes(item.id) ||
-        after.columnHits.some((h) => h.item === item.id) ||
-        after.doorBlocks.some((d) => d.item === item.id) ||
-        after.drawerBlocks.some((d) => d.item === item.id || d.blocker === item.id) ||
-        after.collisions.some((c) => c.a === item.id || c.b === item.id)
-      return !bad
-    })
-    if (!ok) return null
-    const span = ok
-    const spot = placedAgainst(span, item, project.room.wallThickness)
+    let chosen: { span: Span; spot: { x: number; z: number; rotationY: number } } | null = null
+    for (const s of spans.filter((x) => x.length >= item.size.width + 0.1)) {
+      // try the piece both ways round: one turn may point its drawers at a wall
+      for (const turn of [0, Math.PI]) {
+        const spot = placedAgainst(s, item, project.room.wallThickness, turn)
+        const moved = project.design.furniture.map((f) => f.id === item.id
+          ? { ...f, position: { ...f.position, x: spot.x, z: spot.z }, rotationY: spot.rotationY }
+          : f)
+        const after = analyze({ ...project, design: { ...project.design, furniture: moved } })
+        const bad =
+          after.outside.includes(item.id) ||
+          after.columnHits.some((h) => h.item === item.id) ||
+          after.doorBlocks.some((d) => d.item === item.id) ||
+          after.drawerBlocks.some((d) => d.item === item.id || d.blocker === item.id) ||
+          after.drawerWalls.includes(item.id) ||
+          after.collisions.some((c) => c.a === item.id || c.b === item.id)
+        if (!bad) { chosen = { span: s, spot }; break }
+      }
+      if (chosen) break
+    }
+    if (!chosen) return null
+    const span = chosen.span
+    const spot = chosen.spot
     return {
       id,
       title,

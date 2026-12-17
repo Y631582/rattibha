@@ -1,15 +1,28 @@
 import clsx from 'clsx'
-import { Plus, Search } from 'lucide-react'
+import { Eye, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { CATALOG, CATEGORY_LABEL, CATEGORY_ORDER } from '../lib/catalog'
+import { CATALOG, CATALOG_BY_ID, CATEGORY_LABEL, CATEGORY_ORDER } from '../lib/catalog'
 import type { FurnitureCategory } from '../lib/types'
 import { useEditor } from '../store/editor'
 import { Input } from '../components/ui'
+import { FurniturePreview } from '../components/FurniturePreview'
 
 export function AddPanel() {
   const add = useEditor((s) => s.addFurniture)
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<FurnitureCategory | 'all'>('all')
+  const [preview, setPreview] = useState<string | null>(null)
+  const [recents, setRecents] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('rattibha.recents') || '[]') } catch { return [] }
+  })
+
+  const remember = (id: string) => {
+    setRecents((cur) => {
+      const next = [id, ...cur.filter((x) => x !== id)].slice(0, 6)
+      localStorage.setItem('rattibha.recents', JSON.stringify(next))
+      return next
+    })
+  }
 
   const list = useMemo(() => CATALOG.filter((c) => {
     const okCat = cat === 'all' || c.category === cat
@@ -43,17 +56,45 @@ export function AddPanel() {
         </div>
       </div>
 
+      {recents.length > 0 && !q && cat === 'all' && (
+        <div className="border-b border-ink-100 px-3 py-2 dark:border-ink-700">
+          <p className="mb-1.5 text-[10.5px] font-bold text-ink-400">آخر اللي استخدمته</p>
+          <div className="flex flex-wrap gap-1.5">
+            {recents.filter((id) => CATALOG_BY_ID[id]).map((id) => (
+              <button
+                key={id}
+                onClick={() => { add(id); remember(id) }}
+                className="rounded-full border border-ink-200 px-2.5 py-1 text-[11px] font-semibold text-ink-600 transition hover:border-brand-300 hover:text-brand-700 dark:border-ink-600 dark:text-ink-200"
+              >
+                {CATALOG_BY_ID[id].name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="grid flex-1 grid-cols-2 gap-2 overflow-y-auto p-3 scroll-thin">
         {list.map((c) => (
           <button
             key={c.id}
             data-testid={`cat-${c.id}`}
-            onClick={() => add(c.id)}
+            onClick={() => { add(c.id); remember(c.id) }}
             className="group flex flex-col items-start gap-1 rounded-xl border border-ink-200 p-2.5 text-start transition hover:border-brand-300 hover:bg-brand-50/40 dark:border-ink-700 dark:hover:bg-brand-900/20"
           >
             <div className="flex w-full items-start justify-between">
               <span className="text-[12.5px] font-bold text-ink-800 dark:text-ink-100">{c.name}</span>
-              <Plus size={14} className="mt-0.5 text-ink-300 group-hover:text-brand-600" />
+              <span className="flex items-center gap-0.5">
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => { e.stopPropagation(); setPreview(c.id) }}
+                  className="rounded p-0.5 text-ink-300 hover:text-brand-600"
+                  title="شوفها 3D"
+                >
+                  <Eye size={13} />
+                </span>
+                <Plus size={14} className="text-ink-300 group-hover:text-brand-600" />
+              </span>
             </div>
             <span className="num text-[10.5px] text-ink-400">
               {Math.round(c.size.width * 100)}×{Math.round(c.size.depth * 100)}×{Math.round(c.size.height * 100)} سم
@@ -63,6 +104,14 @@ export function AddPanel() {
         ))}
         {list.length === 0 && <p className="col-span-2 py-8 text-center text-[12.5px] text-ink-400">مفيش قطع بالاسم ده.</p>}
       </div>
+
+      <FurniturePreview
+        item={preview ? CATALOG_BY_ID[preview] : null}
+        open={!!preview}
+        onClose={() => setPreview(null)}
+        canAdd
+        onAdd={(it) => { add(it.id); remember(it.id); setPreview(null) }}
+      />
     </div>
   )
 }

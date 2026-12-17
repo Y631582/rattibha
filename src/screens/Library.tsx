@@ -32,6 +32,7 @@ export function Library() {
   const [personal, setPersonal] = useState<PersonalFurniture[]>([])
   const [target, setTarget] = useState<CatalogItem | null>(null)
   const [preview, setPreview] = useState<CatalogItem | null>(null)
+  const [pcat, setPcat] = useState<FurnitureCategory | 'all'>('all')
   const [projectId, setProjectId] = useState('')
   const [savedFlash, setSavedFlash] = useState<string | null>(null)
   const [custom, setCustom] = useState<PersonalFurniture | null>(null)
@@ -203,6 +204,16 @@ export function Library() {
 
       {tab === 'personal' && (
         <div className="mt-4">
+          {personal.length > 0 && (
+            <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1 scroll-thin">
+              <button onClick={() => setPcat('all')} className={clsx('shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold', pcat === 'all' ? 'bg-brand-600 text-white' : 'bg-white text-ink-500 border border-ink-200 dark:bg-ink-800 dark:border-ink-700 dark:text-ink-300')}>الكل</button>
+              {CATEGORY_ORDER.filter((c) => personal.some((pf) => pf.category === c)).map((c) => (
+                <button key={c} onClick={() => setPcat(c)} className={clsx('shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold', pcat === c ? 'bg-brand-600 text-white' : 'bg-white text-ink-500 border border-ink-200 dark:bg-ink-800 dark:border-ink-700 dark:text-ink-300')}>
+                  {CATEGORY_LABEL[c]}
+                </button>
+              ))}
+            </div>
+          )}
           {personal.length === 0 ? (
             <EmptyState
               icon={<BookmarkPlus size={22} />}
@@ -212,7 +223,7 @@ export function Library() {
             />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {personal.map((pf) => {
+              {personal.filter((pf) => pcat === 'all' || pf.category === pcat).map((pf) => {
                 const base = CATALOG_BY_ID[pf.baseId]
                 return (
                   <Card key={pf.id} className="flex items-center gap-3 p-3">

@@ -1,16 +1,18 @@
 import clsx from 'clsx'
 import {
   ArrowLeftRight, Box, ChevronRight, DoorOpen, Grid3x3, Layers, Maximize2, MousePointer2,
-  Moon, Move, Redo2, RotateCw, Ruler, Sun, Undo2, X,
+  Camera, Moon, Move, Redo2, RotateCw, Ruler, Sun, Undo2, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { DesignScene, defaultView, type CamView } from '../components/CompareScene'
-import { Badge, Button, IconButton, Segmented, Spinner } from '../components/ui'
+import { Badge, Button, IconButton, Modal, Segmented, Spinner } from '../components/ui'
 import { analyze } from '../lib/analysis'
 import { db } from '../lib/db'
 import { fmtArea, fmtLen, polygonArea, roomPolygon } from '../lib/geometry'
 import { t } from '../lib/i18n'
+import { SCAN_VIEWS } from '../lib/scan'
+import type { ScanPhoto } from '../lib/types'
 import { useSession } from '../lib/session'
 import { useEditor } from '../store/editor'
 import { AddPanel } from '../editor/AddPanel'
@@ -139,6 +141,8 @@ export function EditorScreen() {
   const [missing, setMissing] = useState(false)
   const [compare, setCompare] = useState(false)
   const [panelOpen, setPanelOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024)
+  const [photos, setPhotos] = useState<ScanPhoto[]>([])
+  const [showPhotos, setShowPhotos] = useState(false)
   const loadedRef = useRef<string | null>(null)
 
   const tool = useEditor((s) => s.tool)
@@ -171,6 +175,16 @@ export function EditorScreen() {
   }, [id, user, load])
 
   useEffect(() => () => close(), [close])
+
+  // the pictures taken during the guided scan, if this project came from one
+  useEffect(() => {
+    if (!project) return
+    let alive = true
+    db.scans.where('projectId').equals(project.id).toArray()
+      .then((rows) => { if (alive) setPhotos(rows) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [project?.id])
 
   // autosave, debounced
   useEffect(() => {
@@ -353,6 +367,9 @@ export function EditorScreen() {
           <IconButton label={t('editor.add')} active={panel === 'add' && panelOpen} onClick={() => openPanel('add')}><Layers size={18} /></IconButton>
           <IconButton label={t('editor.walls')} active={panel === 'walls' && panelOpen} onClick={() => openPanel('walls')}><DoorOpen size={18} /></IconButton>
           <IconButton label={t('editor.analysis')} active={panel === 'analysis' && panelOpen} onClick={() => openPanel('analysis')}><Ruler size={18} /></IconButton>
+          {photos.length > 0 && (
+            <IconButton label="صور الأوضة" active={showPhotos} onClick={() => setShowPhotos(true)}><Camera size={18} /></IconButton>
+          )}
         </div>
 
         {/* panel */}
@@ -406,6 +423,23 @@ export function EditorScreen() {
       </div>
 
       {compare && <CompareOverlay onClose={() => setCompare(false)} />}
+
+      <Modal open={showPhotos} onClose={() => setShowPhotos(false)} title="صور الأوضة" wide>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {photos.map((p) => (
+            <div key={p.id} className="overflow-hidden rounded-xl border border-ink-100 dark:border-ink-700">
+              <img src={p.dataUrl} alt={SCAN_VIEWS.find((v) => v.id === p.viewId)?.label ?? 'صورة'} className="h-32 w-full object-cover" />
+              <div className="flex items-center justify-between px-2 py-1.5">
+                <span className="text-[11px] font-bold text-ink-600 dark:text-ink-200">
+                  {SCAN_VIEWS.find((v) => v.id === p.viewId)?.label ?? 'صورة'}
+                </span>
+                <span className="num text-[10px] text-ink-400">{Math.round(p.brightness)} · {Math.round(p.sharpness)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-ink-400">الصور دي اتصورت وقت المسح وبتتحفظ مع المشروع على جهازك.</p>
+      </Modal>
     </div>
   )
 }

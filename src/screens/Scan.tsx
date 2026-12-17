@@ -1,16 +1,17 @@
 import { AlertTriangle, ArrowRight, Camera, Check, Image as ImageIcon, Ruler } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Badge, Button, Field, NumberInput } from '../components/ui'
+import { Badge, Button, Field, NumberInput, Select } from '../components/ui'
 import { db } from '../lib/db'
-import { fmtArea } from '../lib/geometry'
+import { fmtArea, roomPolygon, wallsOf } from '../lib/geometry'
 import { t } from '../lib/i18n'
 import { newProject } from '../lib/project'
-import { analysePhoto, readPhoto, REQUIRED_VIEWS, roomFromWalls, SCAN_VIEWS, type PhotoCheck } from '../lib/scan'
+import type { Opening } from '../lib/types'
+import { analysePhoto, readPhoto, REQUIRED_VIEWS, roomFromWalls, SCAN_VIEWS, shrinkPhoto, type PhotoCheck } from '../lib/scan'
 import { useSession } from '../lib/session'
 import { uid } from '../lib/geometry'
 
-type Shot = { dataUrl: string; check: PhotoCheck }
+type Shot = { dataUrl: string; thumb: string; check: PhotoCheck }
 
 export function Scan() {
   const { user } = useSession()
@@ -18,6 +19,8 @@ export function Scan() {
   const [name, setName] = useState('')
   const [shots, setShots] = useState<Record<string, Shot>>({})
   const [lengths, setLengths] = useState<[number, number, number, number]>([4, 4.5, 4, 4.5])
+  const [door, setDoor] = useState({ wall: 0, width: 0.9, height: 2.1 })
+  const [win, setWin] = useState({ wall: 2, width: 1.2, height: 1.3, sill: 0.9 })
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const inputs = useRef<Record<string, HTMLInputElement | null>>({})
@@ -34,7 +37,8 @@ export function Scan() {
     try {
       const { dataUrl, img } = await readPhoto(file)
       const check = analysePhoto(img)
-      setShots((s) => ({ ...s, [viewId]: { dataUrl, check } }))
+      const thumb = shrinkPhoto(img) || dataUrl
+      setShots((s) => ({ ...s, [viewId]: { dataUrl, thumb, check } }))
     } catch {
       setError('مش عارفين نقرا الصورة دي. جرّب صورة تانية.')
     } finally {
@@ -46,13 +50,31 @@ export function Scan() {
     if (!user) return
     setBusy('create')
     try {
-      const project = newProject(user.id, name.trim() || 'أوضة ممسوحة', '', built.room)
+      const room = { ...built.room, openings: [] as Opening[] }
+      const walls = wallsOf(roomPolygon(room))
+      if (shots.door) {
+        const wall = walls[door.wall]
+        if (wall) room.openings.push({
+          id: uid('opn'), wallIndex: door.wall, type: 'door',
+          offset: Math.max(0, (wall.length - door.width) / 2),
+          width: door.width, height: door.height, sill: 0,
+        })
+      }
+      if (shots.window) {
+        const wall = walls[win.wall]
+        if (wall) room.openings.push({
+          id: uid('opn'), wallIndex: win.wall, type: 'window',
+          offset: Math.max(0, (wall.length - win.width) / 2),
+          width: win.width, height: win.height, sill: win.sill,
+        })
+      }
+      const project = newProject(user.id, name.trim() || 'أوضة ممسوحة', '', room)
       await db.projects.add(project)
       const rows = Object.entries(shots).map(([viewId, shot]) => ({
         id: uid('scan'),
         projectId: project.id,
         viewId,
-        dataUrl: shot.dataUrl,
+        dataUrl: shot.thumb || shot.dataUrl,
         brightness: shot.check.brightness,
         sharpness: shot.check.sharpness,
         createdAt: Date.now(),
@@ -163,6 +185,38 @@ export function Scan() {
             </Field>
           ))}
         </div>
+        {shots.door && (
+          <div className="mt-2 rounded-lg border border-ink-200 p-2 dark:border-ink-700">
+            <p className="text-[11.5px] font-bold text-ink-600 dark:text-ink-200">الباب على أنهي حيطة؟</p>
+            <div className="mt-1 grid grid-cols-3 gap-2">
+              <Field label="الحيطة">
+                <Select value={String(door.wall)} onChange={(v) => setDoor({ ...door, wall: Number(v) })}>
+                  {['الحيطة 1', 'الحيطة 2', 'الحيطة 3', 'الحيطة 4'].map((l, i) => (
+                    <option key={l} value={String(i)}>{l}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="العرض"><NumberInput value={Math.round(door.width * 100)} step={5} min={60} max={200} suffix="سم" onChange={(v) => setDoor({ ...door, width: v / 100 })} /></Field>
+              <Field label="الارتفاع"><NumberInput value={Math.round(door.height * 100)} step={5} min={180} max={260} suffix="سم" onChange={(v) => setDoor({ ...door, height: v / 100 })} /></Field>
+            </div>
+          </div>
+        )}
+        {shots.window && (
+          <div className="mt-2 rounded-lg border border-ink-200 p-2 dark:border-ink-700">
+            <p className="text-[11.5px] font-bold text-ink-600 dark:text-ink-200">الشباك على أنهي حيطة؟</p>
+            <div className="mt-1 grid grid-cols-3 gap-2">
+              <Field label="الحيطة">
+                <Select value={String(win.wall)} onChange={(v) => setWin({ ...win, wall: Number(v) })}>
+                  {['الحيطة 1', 'الحيطة 2', 'الحيطة 3', 'الحيطة 4'].map((l, i) => (
+                    <option key={l} value={String(i)}>{l}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="العرض"><NumberInput value={Math.round(win.width * 100)} step={5} min={40} max={300} suffix="سم" onChange={(v) => setWin({ ...win, width: v / 100 })} /></Field>
+              <Field label="الارتفاع"><NumberInput value={Math.round(win.height * 100)} step={5} min={40} max={220} suffix="سم" onChange={(v) => setWin({ ...win, height: v / 100 })} /></Field>
+            </div>
+          </div>
+        )}
         <div className="mt-2 rounded-lg bg-ink-50 px-2.5 py-2 text-[11.5px] dark:bg-ink-800">
           <span className="text-ink-500 dark:text-ink-300">الأوضة: </span>
           <span className="num font-extrabold text-ink-800 dark:text-ink-50">{built.room.width.toFixed(2)} × {built.room.depth.toFixed(2)} م</span>

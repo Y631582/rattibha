@@ -84,6 +84,18 @@ export function analysePhoto(img: HTMLImageElement): PhotoCheck {
   return { width: img.naturalWidth, height: img.naturalHeight, brightness, sharpness, warnings }
 }
 
+/** A phone picture is several megabytes; keep a small copy for the project. */
+export function shrinkPhoto(img: HTMLImageElement, max = 900, quality = 0.72): string {
+  const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return ''
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+  return canvas.toDataURL('image/jpeg', quality)
+}
+
 export function readPhoto(file: File): Promise<{ dataUrl: string; img: HTMLImageElement }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()

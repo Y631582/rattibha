@@ -57,7 +57,7 @@ function Lights() {  const night = useEditor((s) => s.project!.design.lighting =
         intensity={engineering ? 0.55 : night ? 0.12 : 2.1}
         color={night ? '#9db4d0' : '#fff4e2'}
         castShadow={!engineering}
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[512, 512]}
         shadow-camera-left={-12}
         shadow-camera-right={12}
         shadow-camera-top={12}
@@ -402,7 +402,7 @@ export function Scene() {
   return (
     <Canvas
       shadows={!engineering}
-      dpr={[1, 1.75]}
+      dpr={[1, 1.5]}
       gl={{ antialias: true, preserveDrawingBuffer: true }}
       onPointerMissed={() => { select(null); selectWall(null) }}
       className="touch-none"

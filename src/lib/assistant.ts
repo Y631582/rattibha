@@ -86,14 +86,18 @@ export function buildSuggestions(project: Project, result?: Analysis): Suggestio
     item: FurnitureInstance, reason: string, extra: string[], title: string, id: string,
   ): Suggestion | null => {
     // only offer a spot the engine agrees is no worse: no new error after the move
-    const before = res.findings.filter((f) => f.level === 'error').length
     const ok = spans.filter((s) => s.length >= item.size.width + 0.1).find((s) => {
       const spot = placedAgainst(s, item, project.room.wallThickness)
       const moved = project.design.furniture.map((f) => f.id === item.id
         ? { ...f, position: { ...f.position, x: spot.x, z: spot.z }, rotationY: spot.rotationY }
         : f)
       const after = analyze({ ...project, design: { ...project.design, furniture: moved } })
-      return after.findings.filter((f) => f.level === 'error').length <= before
+      const bad =
+        after.outside.includes(item.id) ||
+        after.columnHits.some((h) => h.item === item.id) ||
+        after.doorBlocks.some((d) => d.item === item.id) ||
+        after.collisions.some((c) => c.a === item.id || c.b === item.id)
+      return !bad
     })
     if (!ok) return null
     const span = ok

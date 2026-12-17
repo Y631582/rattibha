@@ -16,6 +16,16 @@ export interface Opening {
   sill: number
 }
 
+export interface Recess {
+  id: string
+  wallIndex: number
+  offset: number
+  width: number
+  depth: number
+  sill: number
+  height: number
+}
+
 export interface Column {
   id: string
   /** centre, in room coordinates */
@@ -40,6 +50,8 @@ export interface RoomSpec {
   openings: Opening[]
   /** free-standing structural columns, floor to ceiling */
   columns?: Column[]
+  /** niches cut into a wall: a pocket beyond the wall plane, so wall numbering never shifts */
+  recesses?: Recess[]
   /** a ceiling that drops from one side to the other, in meters */
   ceiling?: { slope: number; axis: 'x' | 'z' }
 }

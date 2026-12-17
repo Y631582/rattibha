@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { materialProps } from '../lib/catalog'
-import { ceilingHeightAt, openingFrame, roomPolygon, wallGables, wallPanels, wallsOf } from '../lib/geometry'
+import { ceilingHeightAt, openingFrame, recessFrame, roomPolygon, wallGables, wallPanels, wallsOf } from '../lib/geometry'
 import type { DesignState, RoomSpec } from '../lib/types'
 import { useEditor } from '../store/editor'
 
@@ -28,6 +28,7 @@ export function RoomMesh({
   const camera = useThree((s) => s.camera)
   const frameRefs = useRef<Record<string, THREE.Group | null>>({})
   const ghostRefs = useRef<Record<string, THREE.Mesh | null>>({})
+  const nicheRefs = useRef<Record<string, THREE.Group | null>>({})
 
   // the walls are single-sided, so a wall facing away disappears. Its opening
   // frame is solid geometry and would be left hanging in the air, so it follows
@@ -40,6 +41,16 @@ export function RoomMesh({
       const px = wall.a.x + wall.dir.x * (o.offset + o.width / 2)
       const pz = wall.a.z + wall.dir.z * (o.offset + o.width / 2)
       const dot = (camera.position.x - px) * wall.normal.x + (camera.position.z - pz) * wall.normal.z
+      g.visible = dot > 0
+    }
+    // a niche is solid geometry behind a hole in the wall, so it follows the wall
+    for (const r of room.recesses ?? []) {
+      const g = nicheRefs.current[r.id]
+      const wall = walls[r.wallIndex]
+      if (!g || !wall) continue
+      const f = recessFrame(room, poly, r)
+      if (!f) continue
+      const dot = (camera.position.x - f.cx) * wall.normal.x + (camera.position.z - f.cz) * wall.normal.z
       g.visible = dot > 0
     }
     // a wall facing away is invisible from outside, so draw a faint ghost of it:
@@ -213,6 +224,44 @@ export function RoomMesh({
           {engineering && <Edges color="#94A3B8" threshold={20} />}
         </mesh>
       ))}
+
+      {(room.recesses ?? []).map((r) => {
+        const f = recessFrame(room, poly, r)
+        if (!f) return null
+        const style = design.wallStyles[String(r.wallIndex)]
+        const color = engineering ? '#DCE3EA' : style?.color ?? '#EDE7DD'
+        const mat = (
+          <meshStandardMaterial color={color} roughness={engineering ? 0.9 : 0.9} metalness={0} side={THREE.DoubleSide} />
+        )
+        return (
+          <group
+            key={r.id}
+            ref={(el) => { nicheRefs.current[r.id] = el }}
+            position={[f.cx, 0, f.cz]}
+            rotation-y={f.rotY}
+          >
+            {/* back of the pocket, facing the room */}
+            <mesh position={[0, f.sill + f.height / 2, f.out * f.depth]}>
+              <planeGeometry args={[f.width, f.height]} />
+              {mat}
+            </mesh>
+            {[-1, 1].map((sd) => (
+              <mesh key={sd} position={[(sd * f.width) / 2, f.sill + f.height / 2, (f.out * f.depth) / 2]} rotation-y={Math.PI / 2}>
+                <planeGeometry args={[f.depth, f.height]} />
+                {mat}
+              </mesh>
+            ))}
+            <mesh position={[0, f.sill, (f.out * f.depth) / 2]} rotation-x={-Math.PI / 2}>
+              <planeGeometry args={[f.width, f.depth]} />
+              {mat}
+            </mesh>
+            <mesh position={[0, f.sill + f.height, (f.out * f.depth) / 2]} rotation-x={Math.PI / 2}>
+              <planeGeometry args={[f.width, f.depth]} />
+              {mat}
+            </mesh>
+          </group>
+        )
+      })}
 
       {room.openings.map((o) => {
         const f = openingFrame(room, poly, o)

@@ -1,4 +1,4 @@
-import type { Opening, Pt, RoomSpec } from './types'
+import type { Opening, Pt, Recess, RoomSpec } from './types'
 
 export const EPS = 1e-6
 
@@ -164,8 +164,11 @@ export function wallPanels(room: RoomSpec, poly: Pt[]): WallPanel[] {
   for (const wall of walls) {
     // a sloping ceiling lowers the wall it drops towards
     const Hw = Math.min(ceilingHeightAt(room, poly, wall.a), ceilingHeightAt(room, poly, wall.b))
-    const list = room.openings
-      .filter((o) => o.wallIndex === wall.index)
+    // a recess is a hole in the wall too, but it opens into a pocket rather than a frame
+    const list = [
+      ...room.openings.filter((o) => o.wallIndex === wall.index),
+      ...(room.recesses ?? []).filter((r) => r.wallIndex === wall.index),
+    ]
       .slice()
       .sort((a, b) => a.offset - b.offset)
 
@@ -201,6 +204,29 @@ export function wallPanels(room: RoomSpec, poly: Pt[]): WallPanel[] {
     place(cursor, wall.length, 0, Hw, `w${wall.index}-end`)
   }
   return panels
+}
+
+/**
+ * A niche in a wall. It is a pocket behind the wall plane, so the room outline
+ * and the wall numbering stay exactly as they were and no opening moves.
+ */
+export function recessFrame(room: RoomSpec, poly: Pt[], r: Recess) {
+  const wall = wallsOf(poly)[r.wallIndex]
+  if (!wall) return null
+  const mid = r.offset + r.width / 2
+  // local +z after rotY is (-dir.z, dir.x); -1 means the pocket must go the other way
+  const zIn = Math.sign(-wall.dir.z * wall.normal.x + wall.dir.x * wall.normal.z) || 1
+  return {
+    wall,
+    cx: wall.a.x + wall.dir.x * mid,
+    cz: wall.a.z + wall.dir.z * mid,
+    rotY: wall.rotY,
+    out: -zIn,
+    width: r.width,
+    depth: r.depth,
+    sill: r.sill,
+    height: r.height,
+  }
 }
 
 export function openingFrame(room: RoomSpec, poly: Pt[], o: Opening) {

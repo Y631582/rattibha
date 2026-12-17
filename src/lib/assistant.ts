@@ -85,8 +85,18 @@ export function buildSuggestions(project: Project, result?: Analysis): Suggestio
   const moveToWall = (
     item: FurnitureInstance, reason: string, extra: string[], title: string, id: string,
   ): Suggestion | null => {
-    const span = spans.find((s) => s.length >= item.size.width + 0.1)
-    if (!span) return null
+    // only offer a spot the engine agrees is no worse: no new error after the move
+    const before = res.findings.filter((f) => f.level === 'error').length
+    const ok = spans.filter((s) => s.length >= item.size.width + 0.1).find((s) => {
+      const spot = placedAgainst(s, item, project.room.wallThickness)
+      const moved = project.design.furniture.map((f) => f.id === item.id
+        ? { ...f, position: { ...f.position, x: spot.x, z: spot.z }, rotationY: spot.rotationY }
+        : f)
+      const after = analyze({ ...project, design: { ...project.design, furniture: moved } })
+      return after.findings.filter((f) => f.level === 'error').length <= before
+    })
+    if (!ok) return null
+    const span = ok
     const spot = placedAgainst(span, item, project.room.wallThickness)
     return {
       id,

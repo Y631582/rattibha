@@ -1,10 +1,11 @@
-import { Copy, MoreHorizontal, Pencil, Plus, Search, Sparkles, Trash2 } from 'lucide-react'
+import { Copy, Link2, MoreHorizontal, Pencil, Plus, Search, Sparkles, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FloorPlan } from '../components/FloorPlan'
 import { Badge, Button, Card, EmptyState, IconButton, Input, Modal } from '../components/ui'
 import { db } from '../lib/db'
 import { fmtArea, uid } from '../lib/geometry'
+import { decodeShare, shareTokenFrom } from '../lib/share'
 import { t } from '../lib/i18n'
 import { useSession } from '../lib/session'
 import type { Project } from '../lib/types'
@@ -31,6 +32,8 @@ export function Dashboard() {
   const [renaming, setRenaming] = useState<Project | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [deleting, setDeleting] = useState<Project | null>(null)
+  const [linkText, setLinkText] = useState('')
+  const [linkState, setLinkState] = useState<'idle' | 'busy' | 'bad'>('idle')
 
   const load = useCallback(async () => {
     if (!user) return
@@ -86,6 +89,33 @@ export function Dashboard() {
     await load()
   }
 
+  const openLink = async () => {
+    if (!user || !linkText.trim()) return
+    setLinkState('busy')
+    const token = shareTokenFrom(linkText)
+    const payload = token ? await decodeShare(token) : null
+    if (!payload) {
+      setLinkState('bad')
+      return
+    }
+    const now = Date.now()
+    const project: Project = {
+      id: uid('prj'),
+      userId: user.id,
+      name: payload.name?.trim() || t('dash.sharedName'),
+      description: '',
+      createdAt: now,
+      updatedAt: now,
+      room: JSON.parse(JSON.stringify(payload.room)),
+      design: JSON.parse(JSON.stringify(payload.design)),
+      baseline: JSON.parse(JSON.stringify(payload.design)),
+    }
+    await db.projects.add(project)
+    setLinkText('')
+    setLinkState('idle')
+    navigate(`/app/p/${project.id}`)
+  }
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -113,6 +143,34 @@ export function Dashboard() {
           </Card>
         ))}
       </div>
+
+      <Card className="mt-3 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Link2 size={15} className="text-brand-600 dark:text-brand-300" />
+          <p className="text-[13px] font-extrabold text-ink-800 dark:text-ink-50">{t('dash.linkTitle')}</p>
+        </div>
+        <p className="mt-0.5 text-[11.5px] text-ink-400 dark:text-ink-300">{t('dash.linkSub')}</p>
+        <div className="mt-2 flex gap-2">
+          <Input
+            className="min-w-0 flex-1"
+            dir="ltr"
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            value={linkText}
+            onChange={(e) => { setLinkText(e.target.value); if (linkState === 'bad') setLinkState('idle') }}
+            onKeyDown={(e) => { if (e.key === 'Enter') void openLink() }}
+            placeholder={t('dash.linkPh')}
+            aria-label={t('dash.linkPh')}
+          />
+          <Button onClick={() => void openLink()} disabled={!linkText.trim() || linkState === 'busy'}>
+            {linkState === 'busy' ? t('common.loading') : t('dash.linkCta')}
+          </Button>
+        </div>
+        {linkState === 'bad' && (
+          <p className="mt-1.5 text-[11.5px] font-bold text-red-600">{t('dash.linkBad')}</p>
+        )}
+      </Card>
 
       <div className="mt-8 flex items-center justify-between">
         <h2 className="text-[15px] font-extrabold text-ink-800 dark:text-ink-50">{t('dash.projects')}</h2>

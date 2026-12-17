@@ -134,7 +134,18 @@ export function analyze(project: Project, design?: DesignState): Analysis {
   const wallGaps: Record<string, number> = {}
   for (const f of items) {
     const corners = obbCorners(obbOf(f))
-    if (corners.some((c) => !pointInPolygon(c, poly))) outside.push(f.id)
+    // A piece standing flush against a wall has its corners exactly on the
+    // boundary line, and a point-in-polygon test reads that as outside. Pull
+    // the corners in 2 mm towards the centre so touching a wall is not the
+    // same as leaving the room.
+    const inset = corners.map((c) => {
+      const dx = c.x - f.position.x
+      const dz = c.z - f.position.z
+      const len = Math.hypot(dx, dz) || 1
+      const k = Math.max(0, (len - 0.002) / len)
+      return { x: f.position.x + dx * k, z: f.position.z + dz * k }
+    })
+    if (inset.some((c) => !pointInPolygon(c, poly))) outside.push(f.id)
     wallGaps[f.id] = boxToWalls(f, walls)
   }
 

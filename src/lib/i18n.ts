@@ -85,6 +85,12 @@ const ar = {
   'dash.statProjects': 'مشروع',
   'dash.statFurniture': 'قطعة أثاث',
   'dash.statArea': 'إجمالي المساحة',
+  'dash.linkTitle': 'عندك لينك تصميم؟',
+  'dash.linkSub': 'الصق اللينك اللي وصلك، والتصميم هيتفتح عندك كمشروع تقدر تعدّله.',
+  'dash.linkPh': 'الصق اللينك هنا',
+  'dash.linkCta': 'افتح التصميم',
+  'dash.linkBad': 'اللينك مش مظبوط. اتأكد إنك نسخته كله من أوله لآخره.',
+  'dash.sharedName': 'تصميم من لينك',
 
   'wizard.title': 'مشروع جديد',
   'wizard.step': 'خطوة',

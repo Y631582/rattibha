@@ -50,6 +50,19 @@ export async function encodeShare(payload: SharePayload): Promise<string> {
   return packed ? `z${toB64Url(packed)}` : `p${toB64Url(json)}`
 }
 
+/**
+ * Read the token out of something a person pasted: a full link, a link with
+ * junk around it, or the bare token. Anything else is not a share link.
+ */
+export function shareTokenFrom(text: string): string | null {
+  const s = text.trim()
+  if (!s) return null
+  const fromLink = s.match(/\/s\/([A-Za-z0-9_-]{16,})/)
+  if (fromLink) return fromLink[1]
+  if (/^[zp][A-Za-z0-9_-]{16,}$/.test(s)) return s
+  return null
+}
+
 export async function decodeShare(token: string): Promise<SharePayload | null> {
   try {
     const kind = token[0]

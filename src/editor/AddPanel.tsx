@@ -87,7 +87,9 @@ export function AddPanel() {
                 <span
                   role="button"
                   tabIndex={0}
+                  aria-label={`معاينة ${c.name}`}
                   onClick={(e) => { e.stopPropagation(); setPreview(c.id) }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); setPreview(c.id) } }}
                   className="rounded p-0.5 text-ink-300 hover:text-brand-600"
                   title="شوفها 3D"
                 >

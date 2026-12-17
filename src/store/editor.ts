@@ -53,6 +53,7 @@ export interface EditorStore {
   duplicateFurniture: (id: string) => void
   setWallStyle: (wallIndex: number, patch: Partial<SurfaceStyle>) => void
   setRoom: (room: RoomSpec) => void
+  restoreDesign: (room: RoomSpec, design: DesignState) => void
   undo: () => void
   redo: () => void
   markSaving: () => void
@@ -208,6 +209,19 @@ export const useEditor = create<EditorStore>((set, get) => ({
       },
       history: [...history, clone(project.design)].slice(-40),
       future: [],
+      saveState: 'dirty',
+    })
+  },
+
+  restoreDesign: (room, design) => {
+    const { project, history } = get()
+    if (!project) return
+    set({
+      project: { ...project, room, design: clone(design), updatedAt: Date.now() },
+      history: [...history, clone(project.design)].slice(-40),
+      future: [],
+      selectedId: null,
+      selectedWall: null,
       saveState: 'dirty',
     })
   },

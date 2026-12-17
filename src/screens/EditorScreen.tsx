@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import {
   ArrowLeftRight, Box, ChevronRight, DoorOpen, Grid3x3, Layers, Maximize2, MousePointer2,
-  Camera, Download, Moon, Move, Redo2, RotateCw, Ruler, Sun, Undo2, X,
+  Camera, Download, History, Moon, Move, Redo2, RotateCw, Ruler, Sun, Undo2, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -17,6 +17,8 @@ import { useSession } from '../lib/session'
 import { useEditor } from '../store/editor'
 import { AddPanel } from '../editor/AddPanel'
 import { ExportModal } from '../editor/ExportModal'
+import { VersionsModal } from '../editor/VersionsModal'
+import { FpsBadge } from '../components/FpsBadge'
 import { AnalysisPanel } from '../editor/AnalysisPanel'
 import { PropertiesPanel } from '../editor/PropertiesPanel'
 import { Scene } from '../editor/Scene'
@@ -145,6 +147,7 @@ export function EditorScreen() {
   const [photos, setPhotos] = useState<ScanPhoto[]>([])
   const [showPhotos, setShowPhotos] = useState(false)
   const [showExport, setShowExport] = useState(false)
+  const [showVersions, setShowVersions] = useState(false)
   const loadedRef = useRef<string | null>(null)
 
   const tool = useEditor((s) => s.tool)
@@ -311,6 +314,9 @@ export function EditorScreen() {
           <Button size="sm" variant="secondary" onClick={() => setCompare(true)} className="hidden sm:inline-flex">
             <ArrowLeftRight size={14} /> {t('editor.compare')}
           </Button>
+          <Button size="sm" variant="secondary" onClick={() => setShowVersions(true)} className="hidden sm:inline-flex">
+            <History size={14} /> النسخ
+          </Button>
           <Button size="sm" variant="secondary" onClick={() => setShowExport(true)} className="hidden sm:inline-flex">
             <Download size={14} /> تصدير
           </Button>
@@ -405,6 +411,7 @@ export function EditorScreen() {
         {/* status bar */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-center justify-between gap-2 border-t border-ink-100/80 bg-white/85 px-3 py-1.5 text-[11px] font-semibold text-ink-500 backdrop-blur dark:border-ink-700/80 dark:bg-ink-900/85 dark:text-ink-300">
           <div className="flex items-center gap-3">
+            <FpsBadge />
             <span className="inline-flex items-center gap-1"><Box size={12} /> {fmtArea(floorArea)}</span>
             <span className="hidden sm:inline">{project.design.furniture.length} قطعة</span>
             {analysis && analysis.findings.some((f) => f.level === 'error') && (
@@ -435,11 +442,19 @@ export function EditorScreen() {
         >
           <Download size={14} /> تصدير
         </button>
+        <button
+          onClick={() => setShowVersions(true)}
+          className="absolute end-2 top-56 z-10 flex h-9 items-center gap-1 rounded-xl bg-white/92 px-2.5 text-[11.5px] font-bold text-ink-600 shadow-lift backdrop-blur sm:hidden dark:bg-ink-800/92 dark:text-ink-200"
+        >
+          <History size={14} /> النسخ
+        </button>
       </div>
 
       {compare && <CompareOverlay onClose={() => setCompare(false)} />}
 
       <ExportModal open={showExport} onClose={() => setShowExport(false)} />
+
+      <VersionsModal open={showVersions} onClose={() => setShowVersions(false)} />
 
       <Modal open={showPhotos} onClose={() => setShowPhotos(false)} title="صور الأوضة" wide>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

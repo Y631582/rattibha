@@ -1,6 +1,7 @@
 import { Download, LogOut, Moon, Sun, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { BrandMark } from '../components/AppShell'
 import { Badge, Button, Card, Field, Input, Modal, Segmented } from '../components/ui'
 import { useTheme } from '../components/theme'
 import { changePassword, updateUser } from '../lib/auth'
@@ -136,8 +137,26 @@ export function Settings() {
 
       <Card className="mt-4 p-5">
         <p className="text-[13.5px] font-bold text-ink-800 dark:text-ink-50">{t('settings.about')}</p>
-        <p className="mt-1 text-[12px] leading-relaxed text-ink-400">{t('settings.aboutText')}</p>
-        <p className="mt-2 text-[11.5px] text-ink-400">{t('settings.version')} 0.1.0 · مرحلة الأساس + المحرر</p>
+
+        <div className="mt-3 flex items-center gap-3">
+          <BrandMark size={44} />
+          <div className="min-w-0">
+            <p className="text-[14px] font-extrabold leading-tight text-ink-900 dark:text-white">رتّبها</p>
+            <p className="num mt-0.5 text-[11.5px] text-ink-400">
+              {t('settings.version')} 0.1.0 · المرحلة 2
+            </p>
+          </div>
+        </div>
+
+        <p className="mt-3 text-[12px] leading-relaxed text-ink-400">{t('settings.aboutText')}</p>
+
+        <div className="mt-4 border-t border-ink-100 pt-3 dark:border-ink-700">
+          <p className="text-[12.5px] text-ink-500 dark:text-ink-300">
+            {t('settings.credit')}{' '}
+            <span className="font-extrabold text-brand-700 dark:text-brand-300">{t('settings.creditName')}</span>
+          </p>
+          <p className="num mt-1 text-[11px] text-ink-400">© 2026 رتّبها</p>
+        </div>
       </Card>
 
       <Modal

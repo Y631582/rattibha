@@ -220,6 +220,8 @@ const ar = {
   'settings.deleteWarn': 'هيتمسح حسابك وكل مشاريعك من الجهاز ده. مفيش رجعة.',
   'settings.logout': 'تسجيل الخروج',
   'settings.about': 'عن التطبيق',
+  'settings.credit': 'من صنع',
+  'settings.creditName': 'المهندس يوسف كرم',
   'settings.aboutText': 'رتّبها نسخة أولى: الأساس والمحرر ثلاثي الأبعاد شغالين محليًا على جهازك.',
   'settings.version': 'الإصدار',
   'settings.saved': 'اتحفظ',

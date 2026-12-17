@@ -286,6 +286,7 @@ function ClearanceZones() {
             position={[wall.a.x + wall.dir.x * mid + wall.normal.x * (rules.door / 2), 0.012, wall.a.z + wall.dir.z * mid + wall.normal.z * (rules.door / 2)]}
             rotation-x={-Math.PI / 2}
             rotation-z={-wall.rotY}
+            raycast={() => null}
           >
             <planeGeometry args={[o.width, rules.door]} />
             <meshBasicMaterial color="#3B82F6" transparent opacity={0.16} depthWrite={false} />
@@ -299,6 +300,7 @@ function ClearanceZones() {
             f.position.z - Math.cos(f.rotationY) * (f.size.depth / 2 + rules.drawer / 2)]}
           rotation-x={-Math.PI / 2}
           rotation-z={f.rotationY}
+          raycast={() => null}
         >
           <planeGeometry args={[f.size.width, rules.drawer]} />
           <meshBasicMaterial color="#C08F2F" transparent opacity={0.16} depthWrite={false} />

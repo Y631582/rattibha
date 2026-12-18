@@ -74,6 +74,26 @@ function ShotGrabber() {
   return null
 }
 
+/**
+ * The lights cast shadows into offscreen maps, and three re-renders those maps
+ * every frame by default: two extra passes over the whole room, more draw calls
+ * than the visible scene itself. Nothing in the room moves except when the
+ * design changes, so the maps are baked on mount and re-baked on every change.
+ */
+function ShadowPolicy({ tick }: { tick: number }) {
+  const scene = useThree((s) => s.scene)
+  useEffect(() => {
+    scene.traverse((o) => {
+      const l = o as unknown as { isLight?: boolean; shadow?: { autoUpdate: boolean; needsUpdate: boolean } }
+      if (l.isLight && l.shadow) {
+        l.shadow.autoUpdate = false
+        l.shadow.needsUpdate = true
+      }
+    })
+  }, [scene, tick])
+  return null
+}
+
 function Lights() {  const night = useEditor((s) => s.project!.design.lighting === 'night')
   const light = useEditor((s) => s.project!.design.light)
   const power = light?.power ?? 1
@@ -480,6 +500,7 @@ export function Scene() {
       <CameraRig />
       <Suspense fallback={null}>
         <Lights />
+        <ShadowPolicy tick={project.updatedAt} />
         <RoomMesh
           room={project.room}
           design={design}
@@ -495,7 +516,10 @@ export function Scene() {
         <WalkLayer />
         <ShotGrabber />
         {!engineering && !night && (
-          <ContactShadows position={[0, 0.012, 0]} opacity={0.32} scale={Math.max(project.room.width, project.room.depth) * 2.2} blur={2.4} far={3.5} resolution={512} />
+          <ContactShadows
+            key={`cs-${project.updatedAt}`}
+            frames={1}
+            position={[0, 0.012, 0]} opacity={0.32} scale={Math.max(project.room.width, project.room.depth) * 2.2} blur={2.4} far={3.5} resolution={512} />
         )}
         <Grid
           position={[0, 0.004, 0]}
